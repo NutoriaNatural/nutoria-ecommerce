@@ -141,7 +141,7 @@ async function loadDetail(id) {
     for (let index = 0; index < 4; index += 1) columns.append(node("col"));
     const head = node("thead");
     const header = node("tr");
-    for (const label of ["Producto", "Presentación", "Cantidad", "Subtotal"]) {
+    for (const label of ["Producto", "Presentación", "Cant.", "Subtotal"]) {
       const cell = node("th", label);
       cell.setAttribute("scope", "col");
       header.append(cell);

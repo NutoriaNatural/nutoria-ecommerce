@@ -90,7 +90,8 @@ test("productos separan nombre, presentación, cantidad y subtotal; cancelación
   const {api,nodes}=await setup(); await api.loadDetail("A");
   const detail=nodes["#order-detail"], table=detail.querySelectorAll(".purchased-products")[0];
   assert.equal(table.tagName,"table");
-  assert.deepEqual(table.querySelectorAll("th").map(cell=>cell.textContent),["Producto","Presentación","Cantidad","Subtotal"]);
+  assert.deepEqual(table.querySelectorAll("th").map(cell=>cell.textContent),["Producto","Presentación","Cant.","Subtotal"]);
+  assert.equal(table.querySelectorAll("caption")[0].textContent,"Productos comprados");
   assert.ok(table.querySelectorAll("th").every(cell=>cell.attributes.scope==="col"));
   const row=table.querySelectorAll("tbody")[0].children[0];
   assert.deepEqual(row.children.slice(0,3).map(cell=>cell.textContent),["Producto demo","250g","1"]);
@@ -108,6 +109,8 @@ test("compactación visual conserva tipografía, resize, botón móvil y rejilla
   assert.match(css,/\.status-form textarea\s*\{[^}]*min-height:4rem;[^}]*resize:vertical/);
   assert.match(css,/\.status-form > button\s*\{\s*justify-self:stretch; width:100%/);
   assert.match(css,/\.purchased-products\s*\{[^}]*width:100%; table-layout:fixed/);
+  assert.match(css,/\.purchased-products th\s*\{[^}]*white-space:nowrap; overflow-wrap:normal/);
+  assert.match(css,/\.purchased-products caption\s*\{[^}]*clip-path:inset\(50%\)/);
   assert.match(css,/\.detail-grid strong\s*\{[^}]*display:inline;[^}]*font-size:inherit; font-weight:700/);
   assert.match(css,/\.detail-heading h2\s*\{[^}]*font-size:18px/);
   assert.match(css,/\.admin-header img\s*\{ width:52px; height:52px/);
