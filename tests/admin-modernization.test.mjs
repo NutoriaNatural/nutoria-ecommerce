@@ -65,7 +65,7 @@ test("detalle ordena cliente, dirección, gestión e historial y conserva PATCH 
   assert.deepEqual(grid.children.map(field=>field.children[0].textContent),["Nombre completo: ","Documento: ","Teléfono: ","Correo electrónico: ","Dirección de envío","Departamento: ","Ciudad: "]);
   assert.match(grid.children[4].textContent,/Dirección ficticiaIndicaciones ficticias/);
   const text=detail.textContent; assert.ok(text.indexOf("Productos")<text.indexOf("Cliente y envío")); assert.ok(text.indexOf("Cliente y envío")<text.indexOf("Gestión del pedido")); assert.ok(text.indexOf("Gestión del pedido")<text.indexOf("Historial de cambios"));
-  assert.equal(detail.querySelectorAll("details").length,2); assert.ok(detail.querySelectorAll("details").every(panel=>!panel.open)); assert.match(text,/Enviado al proveedor/);
+  assert.equal(detail.querySelectorAll("details").length,3); assert.ok(detail.querySelectorAll("details").every(panel=>!panel.open)); assert.match(text,/Enviado al proveedor/);
   const form=detail.querySelectorAll(".status-form")[0]; form.querySelectorAll("select")[0].value="preparing"; form.querySelectorAll("textarea")[0].value="Nota demo"; await form.events.submit({preventDefault(){}});
   assert.deepEqual(JSON.parse(requests.find(r=>r.method==="PATCH").body),{id:"A",status:"preparing",notes:"Nota demo"});
 });
@@ -84,4 +84,28 @@ test("reintento y cancelación conservan sus endpoints y motivo usando solo API 
   detail.querySelectorAll("textarea")[0].value="Motivo ficticio";
   await detail.querySelectorAll(".danger")[0].events.click();
   assert.deepEqual(JSON.parse(requests.find(r=>r.method==="PATCH").body),{id:"A",status:"cancelled",notes:"Motivo ficticio"});
+});
+
+test("productos separan nombre, presentación, cantidad y subtotal; cancelación cerrada", async () => {
+  const {api,nodes}=await setup(); await api.loadDetail("A");
+  const detail=nodes["#order-detail"], row=detail.querySelectorAll(".purchased-item")[0];
+  assert.equal(row.querySelectorAll(".purchased-item__product")[0].children[0].textContent,"Producto demo");
+  assert.equal(row.querySelectorAll(".purchased-item__presentation")[0].textContent,"250g");
+  assert.equal(row.querySelectorAll(".purchased-item__quantity")[0].textContent,"Cantidad1");
+  assert.match(row.querySelectorAll(".purchased-item__subtotal")[0].textContent,/Subtotal.*20.000/);
+  const cancellation=detail.querySelectorAll(".cancel-section")[0];
+  assert.equal(cancellation.tagName,"details"); assert.ok(!cancellation.open);
+  assert.equal(cancellation.children[0].tagName,"summary");
+  assert.match(cancellation.textContent,/no genera un reembolso automático en Wompi/);
+  assert.equal(detail.querySelectorAll("textarea")[0].rows,2);
+});
+
+test("compactación visual conserva tipografía, resize, botón móvil y rejilla sin ancho fijo", () => {
+  const css=readFileSync(new URL("../admin/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.status-form \.message:empty\s*\{\s*display:none/);
+  assert.match(css,/\.status-form textarea\s*\{[^}]*min-height:4rem;[^}]*resize:vertical/);
+  assert.match(css,/\.status-form > button\s*\{\s*justify-self:stretch; width:100%/);
+  assert.match(css,/\.purchased-item\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(css,/\.detail-heading h2\s*\{[^}]*font-size:18px/);
+  assert.match(css,/\.admin-header img\s*\{ width:52px; height:52px/);
 });

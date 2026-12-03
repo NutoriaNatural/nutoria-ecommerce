@@ -136,7 +136,17 @@ async function loadDetail(id) {
     addField(grid, "Ciudad", order.shipping_city);
     const itemsTitle = node("h3", "Productos");
     const items = node("ul", null, "items");
-    order.items.forEach((item) => items.append(node("li", `${item.product_name} ${item.presentation} × ${item.quantity} — ${money(item.line_total_in_cents)}`)));
+    order.items.forEach((item) => {
+      const row = node("li", null, "purchased-item");
+      const product = node("div", null, "purchased-item__product");
+      product.append(node("strong", item.product_name), node("span", item.presentation || "—", "purchased-item__presentation"));
+      const quantity = node("div", null, "purchased-item__quantity");
+      quantity.append(node("span", "Cantidad", "purchased-item__label"), node("strong", String(item.quantity)));
+      const subtotal = node("div", null, "purchased-item__subtotal");
+      subtotal.append(node("span", "Subtotal", "purchased-item__label"), node("strong", money(item.line_total_in_cents)));
+      row.append(product, quantity, subtotal);
+      items.append(row);
+    });
     const totals = node("table", null, "totals");
     for (const [label, value] of [["Subtotal", order.subtotal_in_cents], ["Envío", order.shipping_in_cents], ["Total", order.total_in_cents]]) {
       const row = totals.insertRow(); row.append(node("th", label), node("td", money(value)));
@@ -176,7 +186,7 @@ async function loadDetail(id) {
     });
     statusLabel.append(select);
     const notesLabel = node("label", "Notas internas");
-    const notes = node("textarea"); notes.name="notes"; notes.maxLength=500; notes.value=order.fulfillment_notes || ""; notesLabel.append(notes);
+    const notes = node("textarea"); notes.name="notes"; notes.rows=2; notes.maxLength=500; notes.value=order.fulfillment_notes || ""; notesLabel.append(notes);
     const save = node("button", "Guardar estado"); save.type="submit";
     const message = node("p", "", "message");
     form.append(statusLabel, notesLabel, save, message);
@@ -187,9 +197,9 @@ async function loadDetail(id) {
     });
     detail.append(node("h3", "Gestión del pedido"), form);
     if (!["delivered", "cancelled"].includes(order.fulfillment_status)) {
-      const cancelSection = node("section", null, "cancel-section");
+      const cancelSection = node("details", null, "cancel-section");
       cancelSection.append(
-        node("h3", "Cancelar pedido"),
+        node("summary", "Cancelar pedido"),
         node("p", "Esta acción cambia el seguimiento, pero no genera un reembolso automático en Wompi."),
       );
       const cancelButton = node("button", "Cancelar pedido", "danger");
