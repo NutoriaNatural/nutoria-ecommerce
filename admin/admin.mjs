@@ -128,25 +128,32 @@ async function loadDetail(id) {
     addField(grid, "Documento", order.document_number || "No registrado");
     addField(grid, "Teléfono", order.customer_phone);
     addField(grid, "Correo electrónico", order.customer_email);
-    const address = node("div", null, "address-field");
-    address.append(node("strong", "Dirección de envío"), node("span", order.shipping_address || "—"));
-    if (order.shipping_address_detail) address.append(node("span", order.shipping_address_detail, "address-complement"));
+    const address = node("p", null, "address-field");
+    address.append(node("strong", "Dirección de envío: "), document.createTextNode(order.shipping_address || "—"));
+    if (order.shipping_address_detail) address.append(document.createTextNode(" · "), node("span", order.shipping_address_detail, "address-complement"));
     grid.append(address);
     addField(grid, "Departamento", order.shipping_region);
     addField(grid, "Ciudad", order.shipping_city);
     const itemsTitle = node("h3", "Productos");
-    const items = node("ul", null, "items");
+    const items = node("table", null, "purchased-products");
+    const caption = node("caption", "Productos comprados");
+    const columns = node("colgroup");
+    for (let index = 0; index < 4; index += 1) columns.append(node("col"));
+    const head = node("thead");
+    const header = node("tr");
+    for (const label of ["Producto", "Presentación", "Cantidad", "Subtotal"]) {
+      const cell = node("th", label);
+      cell.setAttribute("scope", "col");
+      header.append(cell);
+    }
+    head.append(header);
+    const body = node("tbody");
     order.items.forEach((item) => {
-      const row = node("li", null, "purchased-item");
-      const product = node("div", null, "purchased-item__product");
-      product.append(node("strong", item.product_name), node("span", item.presentation || "—", "purchased-item__presentation"));
-      const quantity = node("div", null, "purchased-item__quantity");
-      quantity.append(node("span", "Cantidad", "purchased-item__label"), node("strong", String(item.quantity)));
-      const subtotal = node("div", null, "purchased-item__subtotal");
-      subtotal.append(node("span", "Subtotal", "purchased-item__label"), node("strong", money(item.line_total_in_cents)));
-      row.append(product, quantity, subtotal);
-      items.append(row);
+      const row = node("tr");
+      row.append(node("td", item.product_name), node("td", item.presentation || "—"), node("td", String(item.quantity)), node("td", money(item.line_total_in_cents)));
+      body.append(row);
     });
+    items.append(caption, columns, head, body);
     const totals = node("table", null, "totals");
     for (const [label, value] of [["Subtotal", order.subtotal_in_cents], ["Envío", order.shipping_in_cents], ["Total", order.total_in_cents]]) {
       const row = totals.insertRow(); row.append(node("th", label), node("td", money(value)));
