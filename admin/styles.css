@@ -100,6 +100,7 @@ textarea { min-height:7rem; }
 .purchased-products th,.purchased-products td { padding:.6rem .35rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
 .purchased-products th { background:#f1f5f1; font-size:12px; font-weight:700; white-space:nowrap; overflow-wrap:normal; }
 .purchased-products td { font-weight:400; }
+.purchased-products th:nth-child(2),.purchased-products td:nth-child(2) { text-align:center; }
 .purchased-products th:nth-child(3),.purchased-products td:nth-child(3) { text-align:center; }
 .purchased-products th:last-child,.purchased-products td:last-child { text-align:right; }
 .purchased-products td:last-child { font-weight:600; }
