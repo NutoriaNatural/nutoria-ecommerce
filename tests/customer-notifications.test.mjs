@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CUSTOMER_EMAIL_LINKS, customerOrderEmail } from "../lib/customer-email-template.mjs";
+import { CUSTOMER_EMAIL_LINKS, CUSTOMER_EMAIL_TRACKING_ICON, customerOrderEmail } from "../lib/customer-email-template.mjs";
 
 const order = {
   reference: "NUTORIA-PRUEBA-1",
@@ -33,10 +33,11 @@ test("genera confirmacion factual para el cliente sin exponer el panel", () => {
   assert.match(email.html, /Precio/);
   assert.match(email.html, /Carrera 1 # 2-3/);
   assert.match(email.html, /Apto 4/);
-  assert.match(email.html, /Envigado, Antioquia/);
+  assert.match(email.html, /Departamento:<\/strong> Antioquia/);
+  assert.match(email.html, /Ciudad:<\/strong> Envigado/);
   assert.match(email.html, /Seguimiento del pedido/);
   assert.ok(email.html.includes("¡Gracias por tu compra!"));
-  assert.ok(email.html.includes("Recibimos correctamente la confirmación de tu pago y tu pedido quedó registrado."));
+  assert.ok(email.html.includes("Hemos recibido tu pago correctamente. ¡Gracias por confiar en Nutoria! Pronto comenzaremos a preparar tu pedido."));
   assert.match(email.text, /Cantidad: 1/);
   assert.match(email.text, /Subtotal:/);
   assert.match(email.text, /Información de entrega/);
@@ -48,9 +49,9 @@ test("genera confirmacion factual para el cliente sin exponer el panel", () => {
 
 test("genera los seguimientos aprobados con la misma referencia", () => {
   const expected = {
-    customer_preparing: ["Estamos preparando tu pedido", "Estamos preparando y empacando cuidadosamente tus productos para que todo llegue en excelentes condiciones."],
-    customer_dispatched: ["¡Tu pedido ya va en camino!", "Tu pedido ha sido despachado y se encuentra en proceso de entrega."],
-    customer_delivered: ["¡Tu pedido ha sido entregado!", "Gracias por elegir Nutoria. Esperamos que disfrutes tus productos."],
+    customer_preparing: ["Estamos preparando tu pedido", "Estamos preparando y empacando tus productos con mucho cuidado para que lleguen en excelentes condiciones."],
+    customer_dispatched: ["¡Tu pedido ya va en camino!", "¡Tu pedido ya va en camino! A continuación, encontrarás los datos de envío para consultar su recorrido."],
+    customer_delivered: ["¡Tu pedido ha sido entregado!", "¡Tu pedido ha llegado! Gracias por permitirnos acompañarte en el camino hacia mejores hábitos. Esperamos que disfrutes tus productos."],
     customer_cancelled: ["Tu pedido ha sido cancelado", "no confirma una devolución, reversión ni reembolso"],
   };
   for (const [type, phrases] of Object.entries(expected)) {
@@ -84,13 +85,13 @@ test("muestra el progreso correcto y separa la cancelacion", () => {
 test("usa exclusivamente los enlaces publicos oficiales de Nutoria", () => {
   const email = customerOrderEmail(order, "customer_order_confirmed");
   for (const url of Object.values(CUSTOMER_EMAIL_LINKS)) assert.match(email.html, new RegExp(url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.equal(CUSTOMER_EMAIL_LINKS.logo, "https://nutoria.com.co/assets/images/logo-nutoria-180.png");
+  assert.equal(CUSTOMER_EMAIL_LINKS.logo, "https://nutoria.com.co/assets/images/email-logo-nutoria.png");
   assert.equal(CUSTOMER_EMAIL_LINKS.whatsapp, "https://wa.me/573117411563");
   assert.match(email.html, /alt="Sitio web"[^>]*>Sitio web/);
   assert.match(email.html, /alt="WhatsApp"[^>]*>WhatsApp/);
   assert.match(email.html, /alt="Instagram"[^>]*>Instagram/);
   assert.match(email.html, /alt="Facebook"[^>]*>Facebook/);
-  assert.match(email.html, /class="email-logo"[^>]*width:110px;height:110px/);
+  assert.match(email.html, /class="email-logo"[^>]*width:280px;height:112px/);
   const publicResources = [...email.html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(publicResources.length > 0);
   assert.equal(publicResources.every((url) => Object.values(CUSTOMER_EMAIL_LINKS).includes(url)), true);
@@ -126,4 +127,45 @@ test("las notificaciones no incluyen el documento del cliente", async () => {
   const source = await import("node:fs/promises").then(({ readFile }) =>
     readFile(new URL("../lib/notifications.mjs", import.meta.url), "utf8"));
   assert.doesNotMatch(source, /document_number|documentNumber|Número de documento/);
+});
+
+test("cuatro correos usan franja verde, logo proporcional, fuentes con fallback y referencia apilada",()=>{
+  for(const type of ["customer_order_confirmed","customer_preparing","customer_dispatched","customer_delivered"]){
+    const email=customerOrderEmail({...order,reference:"REFERENCIA-COMPLETA-SIN-RECORTAR-000000000001"},type);
+    assert.match(email.html,/bgcolor="#042616"[^>]*border-top:5px solid #d8a84e/);
+    assert.match(email.html,/width="280" height="112" class="email-logo"/);
+    assert.doesNotMatch(email.html,/logo-nutoria-180\.png/);
+    assert.match(email.html,/@font-face\{font-family:Lora/);
+    assert.match(email.html,/font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif/);
+    assert.match(email.html,/\[if mso\]/);
+    assert.match(email.html,/Georgia,'Times New Roman',serif!important/);
+    assert.match(email.html,/Referencia del pedido<\/p><p[^>]*>REFERENCIA-COMPLETA-SIN-RECORTAR-000000000001<\/p>/);
+    assert.match(email.html,/text-align:center/);
+  }
+});
+
+test("entrega vertical con etiquetas y valores del mismo tamaño, sin documento ni notas",()=>{
+  const email=customerOrderEmail({...order,customer_phone:"TELÉFONO FICTICIO",fulfillment_notes:"NOTA-PRIVADA-NO-INCLUIR"},"customer_order_confirmed");
+  const labels=["Nombre","Teléfono","Dirección","Complementos o indicaciones","Departamento","Ciudad"];
+  let previous=-1;
+  for(const label of labels){
+    const i=email.html.indexOf(`<strong style="font-weight:700;">${label}:</strong>`);assert.ok(i>previous);previous=i;
+    assert.ok(email.text.includes(`${label}:`));
+  }
+  assert.match(email.html,/font-size:14px;line-height:22px;font-weight:400;[^>]*><strong style="font-weight:700;">Nombre:/);
+  assert.doesNotMatch(email.html,/NOTA-PRIVADA-NO-INCLUIR|DOCUMENTO-NO-DEBE-APARECER/);
+  assert.doesNotMatch(email.text,/NOTA-PRIVADA-NO-INCLUIR|DOCUMENTO-NO-DEBE-APARECER/);
+});
+
+test("despacho conserva rastreo y botón de ancho completo con icono PNG y ayuda manual",()=>{
+  const email=customerOrderEmail({...order,shipment_carrier:"servientrega",shipment_tracking_number:"12345678911",dispatched_at:"2026-12-04T15:00:00Z"},"customer_dispatched");
+  assert.match(email.html,/Información del despacho/);
+  assert.match(email.html,/background:#f7eedb;border:1px solid #d8a84e/);
+  assert.ok(email.html.includes(CUSTOMER_EMAIL_TRACKING_ICON));
+  assert.match(email.html,/mso-padding-alt:14px 8px/);
+  assert.match(email.html,/<a href="https:\/\/www.servientrega.com\/wps\/portal\/rastreo-envio" style="display:block;[^>]*text-align:center/);
+  for(const body of [email.html,email.text]){
+    assert.match(body,/Consulta el recorrido de tu pedido directamente con la transportadora\./);
+    assert.match(body,/Ingresa el número de guía indicado arriba en el portal oficial\./);
+  }
 });

@@ -17,5 +17,5 @@ export default function handler(request, response) {
     return response.status(405).end();
   }
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  return response.status(200).end(previewEmailGallery());
+  return response.status(200).end(previewEmailGallery(`https://${galleryPreviewHost}`));
 }

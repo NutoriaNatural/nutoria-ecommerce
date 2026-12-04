@@ -122,7 +122,7 @@ test("entregado muestra fecha y cuatro checks; preparación confirma empacado; c
   assert.match(delivered.html,/Fecha de entrega/);assert.match(delivered.text,/5 de diciembre de 2026/);
   assert.equal([...delivered.html.matchAll(/>✓<\/span>/g)].length,4);
   assert.match(customerOrderEmail(order,"customer_preparing").text,/preparando y empacando/);
-  assert.match(customerOrderEmail(order,"customer_order_confirmed").text,/confirmación de tu pago/);
+  assert.match(customerOrderEmail(order,"customer_order_confirmed").text,/Hemos recibido tu pago correctamente/);
 });
 
 test("datos escapados y enlaces restringidos al catálogo verificado de transportadoras",()=>{

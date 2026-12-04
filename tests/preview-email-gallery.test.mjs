@@ -39,3 +39,13 @@ test("endpoint solo Preview, GET, sin DB ni llamadas externas",()=>{
     assert.match(preview.body,/Pedido en preparación/);
   }finally{globalThis.fetch=originalFetch;if(original===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=original;}
 });
+
+test("galería usa recursos nuevos del Preview sin depender de publicarlos en Production",()=>{
+  const html=previewEmailGallery(`https://${galleryPreviewHost}`);
+  const emails=JSON.parse(html.match(/const emails=(.*);\nconst frame=/)[1]);
+  for(const email of emails){
+    assert.ok(email.html.includes(`https://${galleryPreviewHost}/assets/images/email-logo-nutoria.png`));
+    assert.ok(email.html.includes(`https://${galleryPreviewHost}/assets/fonts/lora-600-latin.woff2`));
+  }
+  assert.ok(emails[2].html.includes(`https://${galleryPreviewHost}/assets/images/email-tracking-icon.png`));
+});
