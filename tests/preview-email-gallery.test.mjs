@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { previewEmailGallery, previewEmailOrder, previewEmailTypes } from "../lib/preview-email-gallery.mjs";
 import { customerOrderEmail } from "../lib/customer-email-template.mjs";
-import handler from "../api/preview/order-emails.js";
+import handler, { galleryPreviewHost } from "../api/preview/order-emails.js";
 
 test("galería contiene las cuatro plantillas reales con el mismo pedido ficticio y guía de 11 dígitos",()=>{
   const html=previewEmailGallery();
@@ -26,10 +26,13 @@ test("galería contiene las cuatro plantillas reales con el mismo pedido fictici
 test("endpoint solo Preview, GET, sin DB ni llamadas externas",()=>{
   const original=process.env.VERCEL_ENV,originalFetch=globalThis.fetch;
   globalThis.fetch=()=>{throw Error('No se permiten solicitudes externas en esta prueba');};
-  function request(env,method){process.env.VERCEL_ENV=env;const res={headers:{},status(code){this.code=code;return this;},setHeader(k,v){this.headers[k]=v;},end(body){this.body=body;return this;}};handler({method},res);return res;}
+  function request(env,method,host){if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;const res={headers:{},status(code){this.code=code;return this;},setHeader(k,v){this.headers[k]=v;},end(body){this.body=body;return this;}};handler({method,headers:{host}},res);return res;}
   try{
     assert.equal(request('production','GET').code,404);
     assert.equal(request('development','GET').code,404);
+    assert.equal(request('production','GET',galleryPreviewHost).code,404);
+    assert.equal(request(undefined,'GET',galleryPreviewHost).code,200);
+    for(const host of ['nutoria.com.co','nutoria-ecommerce.vercel.app','nutoria-ecommerce-nutorianatural.vercel.app','nutoria-ecommerce-rdind3tly-nutorianatural.vercel.app','example.test']) assert.equal(request(undefined,'GET',host).code,404);
     assert.equal(request('preview','POST').code,405);
     const preview=request('preview','GET');assert.equal(preview.code,200);
     assert.equal(preview.headers['Cache-Control'],'no-store');assert.match(preview.headers['X-Robots-Tag'],/noindex/);
