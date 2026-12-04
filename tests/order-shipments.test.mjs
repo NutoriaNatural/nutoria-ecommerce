@@ -101,7 +101,7 @@ test("correo despachado HTML y texto: datos y enlace oficial, sin notas internas
   const order={...fixture(),...validateShipment(shipment),dispatched_at:"2026-12-05T02:00:00Z",tracking_url:"javascript:alert(1)"};
   const email=customerOrderEmail(order,"customer_dispatched");
   for (const output of [email.html,email.text]) {
-    assert.match(output,/Coordinadora/);assert.match(output,/00000000001/);assert.match(output,/4 de diciembre de 2026/);
+    assert.match(output,/Coordinadora/);assert.match(output,/00000000001/);assert.match(output,/04\/12\/2026/);
     assert.match(output,/Rastrear mi pedido/);assert.ok(output.includes(shipmentTrackingUrl(order)));
     assert.doesNotMatch(output,/Nota privada|javascript:|\/admin\//);
   }

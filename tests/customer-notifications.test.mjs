@@ -50,7 +50,7 @@ test("genera confirmacion factual para el cliente sin exponer el panel", () => {
 test("genera los seguimientos aprobados con la misma referencia", () => {
   const expected = {
     customer_preparing: ["Estamos preparando tu pedido", "Estamos preparando y empacando tus productos con mucho cuidado para que lleguen en excelentes condiciones."],
-    customer_dispatched: ["¡Tu pedido ya va en camino!", "¡Tu pedido ya va en camino! A continuación, encontrarás los datos de envío para consultar su recorrido."],
+    customer_dispatched: ["¡Tu pedido ya va en camino!", "Hemos despachado tus productos. A continuación, encontrarás la información de envío para consultar su recorrido."],
     customer_delivered: ["¡Tu pedido ha sido entregado!", "¡Tu pedido ha llegado! Gracias por permitirnos acompañarte en el camino hacia mejores hábitos. Esperamos que disfrutes tus productos."],
     customer_cancelled: ["Tu pedido ha sido cancelado", "no confirma una devolución, reversión ni reembolso"],
   };
@@ -167,5 +167,25 @@ test("despacho conserva rastreo y botón de ancho completo con icono PNG y ayuda
   for(const body of [email.html,email.text]){
     assert.match(body,/Consulta el recorrido de tu pedido directamente con la transportadora\./);
     assert.match(body,/Ingresa el número de guía indicado arriba en el portal oficial\./);
+  }
+});
+
+test("ajuste final compacta solo padding del logo, unifica títulos y centra despacho",()=>{
+  const fixture={...order,shipment_carrier:"coordinadora",shipment_tracking_number:"00000000001",dispatched_at:"2026-12-05T02:00:00Z"};
+  for(const type of ["customer_order_confirmed","customer_preparing","customer_dispatched","customer_delivered"]){
+    const email=customerOrderEmail(fixture,type);
+    assert.match(email.html,/bgcolor="#042616" style="padding:12px 20px;background:#042616;border-top:5px solid #d8a84e/);
+    assert.match(email.html,/width="280" height="112" class="email-logo"/);
+    const titles=[...email.html.matchAll(/<h2 class="email-section-title" style="([^"]+)">([^<]+)<\/h2>/g)];
+    assert.equal(titles.length,type==="customer_dispatched"?4:3);
+    for(const [,style] of titles)assert.ok(style.includes("font-family:Lora,Georgia,'Times New Roman',serif;font-size:21px;line-height:28px;font-weight:600;color:#042616;"));
+    if(type==="customer_dispatched"){
+      assert.ok(titles.find(([, ,label])=>label==="Información del despacho")[1].includes("text-align:center"));
+      assert.match(email.html,/<p style="[^"]*text-align:center;">Consulta el recorrido/);
+      assert.match(email.text,/Fecha de despacho: 04\/12\/2026/);
+      assert.match(email.html,/Fecha de despacho:<\/strong> 04\/12\/2026/);
+      const visible=email.html.slice(email.html.indexOf('<h1'));
+      assert.equal([...visible.matchAll(/¡Tu pedido ya va en camino!/g)].length,1);
+    }
   }
 });
