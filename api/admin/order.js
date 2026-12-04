@@ -18,7 +18,7 @@ export default async function handler(request, response) {
       return order ? json(response, 200, { order }) : json(response, 404, { error: "Pedido no encontrado." });
     }
     if (request.method === "PATCH") {
-      const updated = await updateFulfillmentStatus({ id, status: request.body?.status, notes: request.body?.notes });
+      const updated = await updateFulfillmentStatus({ id, status: request.body?.status, notes: request.body?.notes, shipment: request.body?.shipment });
       if (!updated) return json(response, 404, { error: "Pedido no encontrado." });
       let notifications = [];
       if (updated.customerNotificationQueued) {

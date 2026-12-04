@@ -5,6 +5,9 @@ import { createOrder } from "../lib/orders.mjs";
 import { processVerifiedWompiEvent } from "../lib/wompi-events.mjs";
 import { getOrderDetail, listOrders, updateFulfillmentStatus } from "../lib/admin-orders.mjs";
 
+if (process.env.VERCEL_ENV !== "preview" || !process.env.POSTGRES_URL_ADMIN_PREVIEW) {
+  throw new Error("Esta prueba solo se permite en Preview con su conexión específica.");
+}
 const database = getDatabase();
 let orderId;
 try {
@@ -37,15 +40,21 @@ try {
   assert.deepEqual(detail.notifications.map((job) => job.channel), ["email", "whatsapp", "customer_email"]);
 
   await updateFulfillmentStatus({ id: orderId, status: "preparing", notes: "Prueba interna" }, database);
-  await updateFulfillmentStatus({ id: orderId, status: "dispatched", notes: "Transportadora de prueba" }, database);
-  await database.query(
-    "DELETE FROM notification_jobs WHERE order_id = $1 AND notification_type = 'customer_dispatched'",
-    [orderId],
-  );
+  await updateFulfillmentStatus({ id: orderId, status: "dispatched", notes: "Transportadora de prueba", shipment:{carrier:"coordinadora",trackingNumber:"GUIA-FICTICIA"} }, database);
+  detail = await getOrderDetail(orderId, database);
+  const dispatchDate = detail.dispatched_at;
+  assert.equal(detail.shipment_tracking_number,"GUIA-FICTICIA");
+  const dispatchJob = detail.notifications.find(job=>job.notification_type==="customer_dispatched");
   const repaired = await updateFulfillmentStatus({
-    id: orderId, status: "dispatched", notes: "Reconstruccion idempotente",
+    id: orderId, status: "dispatched", notes: "Corrección sin reenviar", shipment:{carrier:"coordinadora",trackingNumber:"GUIA-FICTICIA-CORREGIDA"},
   }, database);
-  assert.equal(repaired.customerNotificationQueued, true);
+  assert.equal(repaired.customerNotificationQueued, false);
+  detail=await getOrderDetail(orderId,database);
+  assert.equal(detail.shipment_tracking_number,"GUIA-FICTICIA-CORREGIDA");
+  assert.equal(new Date(detail.dispatched_at).getTime(),new Date(dispatchDate).getTime());
+  assert.equal(detail.notifications.find(job=>job.notification_type==="customer_dispatched").id,dispatchJob.id);
+  assert.equal(detail.notifications.filter(job=>job.notification_type==="customer_dispatched").length,1);
+  assert.equal(detail.history[0].shipment_change.after.trackingNumber,"GUIA-FICTICIA-CORREGIDA");
   await assert.rejects(
     updateFulfillmentStatus({ id: orderId, status: "cancelled", notes: "" }, database),
     /motivo de la cancelacion/,

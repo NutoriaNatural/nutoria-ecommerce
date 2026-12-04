@@ -112,6 +112,14 @@ textarea { min-height:7rem; }
 .status-form textarea { min-height:4rem; resize:vertical; }
 .status-form .message { min-height:0; margin:0; }
 .status-form .message:empty { display:none; }
+.shipment-fields { min-width:0; margin:0; padding:.85rem; border:1px solid var(--border); border-radius:10px; display:grid; gap:.7rem; background:var(--white); }
+.shipment-fields[hidden] { display:none; }
+.shipment-fields label[hidden],.shipment-fields a[hidden] { display:none; }
+.shipment-fields legend { padding:0 .3rem; font-weight:600; }
+.shipment-fields label { min-width:0; }
+.shipment-fields input,.shipment-fields select { width:100%; min-width:0; box-sizing:border-box; }
+.shipment-fields a { color:var(--green); text-decoration:underline; overflow-wrap:anywhere; }
+.shipment-hint { margin:0; font-size:12px; line-height:1.5; color:var(--muted); }
 .cancel-section { margin:1rem 0; border-color:#ecd1cd; border-radius:12px; background:#fff8f6; }
 .cancel-section h3 { margin:0 0 .5rem; font-size:17px; } .cancel-section p { font-size:13px; color:var(--muted); }
 .cancel-section { padding:.7rem 1rem; margin:.75rem 0; }

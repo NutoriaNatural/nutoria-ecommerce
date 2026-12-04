@@ -1,3 +1,5 @@
+import { shipmentCarriers, shipmentTrackingUrl, shipmentCarrierName } from "/lib/shipment.mjs";
+
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
 const ordersView = $("#orders-view");
@@ -192,14 +194,49 @@ async function loadDetail(id) {
       option.selected=value===order.fulfillment_status; select.append(option);
     });
     statusLabel.append(select);
+    const shipmentFields = node("fieldset", null, "shipment-fields");
+    shipmentFields.append(node("legend", "Datos del despacho"));
+    const carrierLabel = node("label", "Transportadora");
+    const carrier = node("select"); carrier.name = "carrier";
+    const emptyCarrier = node("option", "Selecciona una transportadora"); emptyCarrier.value = ""; carrier.append(emptyCarrier);
+    for (const item of shipmentCarriers) {
+      const option = node("option", item.name); option.value = item.code; carrier.append(option);
+    }
+    carrier.value = order.shipment_carrier || ""; carrierLabel.append(carrier);
+    const otherLabel = node("label", "Nombre de la transportadora");
+    const other = node("input"); other.name = "carrierName"; other.maxLength = 100; other.value = order.shipment_carrier_name || ""; otherLabel.append(other);
+    const guideLabel = node("label", "Número de guía");
+    const guide = node("input"); guide.name = "trackingNumber"; guide.maxLength = 100; guide.value = order.shipment_tracking_number || ""; guideLabel.append(guide);
+    const shipmentDate = node("p", order.dispatched_at ? `Fecha de despacho: ${date(order.dispatched_at)}` : "Fecha de despacho: se registra automáticamente al guardar.", "detail-date");
+    const tracking = node("a", "Abrir rastreo oficial"); tracking.target = "_blank"; tracking.rel = "noopener noreferrer";
+    let shipmentDirty = false;
+    const syncShipmentFields = () => {
+      const enabled = select.value === "dispatched" || (select.value === "delivered" && order.fulfillment_status === "delivered");
+      shipmentFields.hidden = !enabled;
+      const required = enabled && (order.fulfillment_status !== select.value || shipmentDirty);
+      carrier.disabled = !enabled; carrier.required = required;
+      otherLabel.hidden = carrier.value !== "other"; other.disabled = !enabled || otherLabel.hidden; other.required = required && !other.disabled;
+      guide.disabled = !enabled; guide.required = required && carrier.value !== "own_delivery";
+      tracking.href = shipmentTrackingUrl({ shipment_carrier: carrier.value, shipment_tracking_number: guide.value });
+      tracking.hidden = !tracking.href || !shipmentTrackingUrl({ shipment_carrier: carrier.value, shipment_tracking_number: guide.value });
+    };
+    select.addEventListener("change", syncShipmentFields);
+    for (const input of [carrier, other, guide]) input.addEventListener(input === carrier ? "change" : "input", () => { shipmentDirty = true; syncShipmentFields(); });
+    shipmentFields.append(carrierLabel, otherLabel, guideLabel, shipmentDate, tracking,
+      node("p", "Puedes corregir estos datos sin cambiar el estado. Guardarlos no reenvía el correo de despacho.", "shipment-hint"));
+    syncShipmentFields();
     const notesLabel = node("label", "Notas internas");
     const notes = node("textarea"); notes.name="notes"; notes.rows=2; notes.maxLength=500; notes.value=order.fulfillment_notes || ""; notesLabel.append(notes);
     const save = node("button", "Guardar estado"); save.type="submit";
     const message = node("p", "", "message");
-    form.append(statusLabel, notesLabel, save, message);
+    form.append(statusLabel, shipmentFields, notesLabel, save, message);
     form.addEventListener("submit", async (event) => {
       event.preventDefault(); save.disabled=true; message.textContent="Guardando…";
-      try { await api(`/api/admin/order?id=${encodeURIComponent(id)}`, { method:"PATCH", body:JSON.stringify({ id, status:select.value, notes:notes.value }) }); message.textContent="Estado actualizado."; await loadOrders(); if (selectedId === id) await loadDetail(id); }
+      const payload = { id, status:select.value, notes:notes.value };
+      if (!shipmentFields.hidden && (shipmentDirty || (select.value === "dispatched" && order.fulfillment_status !== "dispatched"))) {
+        payload.shipment = { carrier:carrier.value, name:other.value, trackingNumber:guide.value };
+      }
+      try { await api(`/api/admin/order?id=${encodeURIComponent(id)}`, { method:"PATCH", body:JSON.stringify(payload) }); message.textContent="Estado actualizado."; await loadOrders(); if (selectedId === id) await loadDetail(id); }
       catch (error) { message.textContent=error.message; save.disabled=false; }
     });
     detail.append(node("h3", "Gestión del pedido"), form);
@@ -233,6 +270,13 @@ async function loadDetail(id) {
       const entry = node("div", null, "history-entry");
       entry.append(node("strong", labels[event.fulfillment_status] || event.fulfillment_status), node("small", `${date(event.created_at)} · ${event.changed_by || "system"}`));
       if (event.notes) entry.append(node("p", event.notes));
+      if (event.shipment_change) {
+        const describe = (snapshot) => {
+          const data = { shipment_carrier:snapshot?.carrier, shipment_carrier_name:snapshot?.name };
+          return `${shipmentCarrierName(data) || "Sin transportadora"} · Guía: ${snapshot?.trackingNumber || "No registrada"}`;
+        };
+        entry.append(node("p", `Despacho anterior: ${describe(event.shipment_change.before)}`), node("p", `Despacho guardado: ${describe(event.shipment_change.after)}`));
+      }
       historyPanel.append(entry);
     }
     detail.append(historyPanel, notificationsPanel);

@@ -48,7 +48,7 @@ test("genera confirmacion factual para el cliente sin exponer el panel", () => {
 
 test("genera los seguimientos aprobados con la misma referencia", () => {
   const expected = {
-    customer_preparing: ["Estamos preparando tu pedido", "Estamos organizando cuidadosamente tus productos para que todo llegue en excelentes condiciones."],
+    customer_preparing: ["Estamos preparando tu pedido", "Estamos preparando y empacando cuidadosamente tus productos para que todo llegue en excelentes condiciones."],
     customer_dispatched: ["¡Tu pedido ya va en camino!", "Tu pedido ha sido despachado y se encuentra en proceso de entrega."],
     customer_delivered: ["¡Tu pedido ha sido entregado!", "Gracias por elegir Nutoria. Esperamos que disfrutes tus productos."],
     customer_cancelled: ["Tu pedido ha sido cancelado", "no confirma una devolución, reversión ni reembolso"],
