@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
-import { shipmentCarriers, shipmentTrackingUrl, shipmentCarrierName } from "../lib/shipment.mjs";
+import { shipmentCarriers, shipmentTrackingInfo, shipmentGuideError, shipmentCarrierName } from "../lib/shipment.mjs";
 
 // Minimal isolated DOM: runs the actual UI with fictional data and no network.
 class Element {
@@ -41,7 +41,7 @@ async function setup(desktop = false, notificationStatus = "sent") {
     return {ok:true,json:async()=>body};
   };
   const source = readFileSync(new URL("../admin/admin.mjs",import.meta.url),"utf8").replace(/^import .*shipment\.mjs";\s*/m, "");
-  const api = await vm.runInNewContext(`(async()=>{${source}\nreturn {loadOrders,loadDetail,closeDetail};})()`, {shipmentCarriers,shipmentTrackingUrl,shipmentCarrierName,document:{querySelector:selector=>nodes[selector],querySelectorAll:selector=>root.querySelectorAll(selector),createElement:tag=>new Element(tag),createTextNode:text=>new Element("text",text)},window:{matchMedia:()=>media,confirm:()=>true},fetch,Intl,Date,console,alert:()=>{}});
+  const api = await vm.runInNewContext(`(async()=>{${source}\nreturn {loadOrders,loadDetail,closeDetail};})()`, {shipmentCarriers,shipmentTrackingInfo,shipmentGuideError,shipmentCarrierName,document:{querySelector:selector=>nodes[selector],querySelectorAll:selector=>root.querySelectorAll(selector),createElement:tag=>new Element(tag),createTextNode:text=>new Element("text",text)},window:{matchMedia:()=>media,confirm:()=>true},fetch,Intl,Date,console,alert:()=>{}});
   await api.loadOrders(); return {api,nodes,media,requests,pending,setDelay:value=>{delay=value;}};
 }
 test("móvil abre debajo de la tarjeta, cierra y conserva un único detalle al cambiar", async () => {
@@ -86,6 +86,22 @@ test("campos de despacho se habilitan al seleccionar Despachado y envían solo d
   name.value="Empresa ficticia";guide.value="DEMO-GUIA";
   await form.events.submit({preventDefault(){}});
   assert.deepEqual(JSON.parse(requests.find(r=>r.method==="PATCH").body).shipment,{carrier:"other",name:"Empresa ficticia",trackingNumber:"DEMO-GUIA"});
+});
+
+test("rastreo administrativo comparte URL y ayuda del correo; guía inválida no hace PATCH", async () => {
+  const {api,nodes,requests}=await setup(true);await api.loadDetail("A");
+  const form=nodes["#order-detail"].querySelectorAll(".status-form")[0];
+  const [status,carrier]=form.querySelectorAll("select");const fields=form.querySelectorAll("fieldset")[0];
+  const guide=fields.querySelectorAll("input")[1];const link=fields.querySelectorAll("a")[0];
+  status.value="dispatched";status.events.change();carrier.value="coordinadora";carrier.events.change();
+  guide.value="123";guide.events.input();await form.events.submit({preventDefault(){}});
+  assert.equal(requests.some(r=>r.method==="PATCH"),false);assert.match(form.textContent,/11 dígitos/);
+  guide.value="00000000001";guide.events.input();assert.equal(link.href,"https://rastreo.coordinadora.com/?guia=00000000001");
+  const hints=fields.querySelectorAll(".shipment-hint");
+  assert.equal(hints[1].hidden,true);
+  carrier.value="servientrega";carrier.events.change();
+  assert.equal(link.href,"https://www.servientrega.com/wps/portal/rastreo-envio");
+  assert.equal(hints.find(p=>p.textContent.includes("Ingresa el número de guía indicado arriba")).hidden,false);
 });
 
 test("reintento y cancelación conservan sus endpoints y motivo usando solo API ficticia", async () => {

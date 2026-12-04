@@ -40,21 +40,21 @@ try {
   assert.deepEqual(detail.notifications.map((job) => job.channel), ["email", "whatsapp", "customer_email"]);
 
   await updateFulfillmentStatus({ id: orderId, status: "preparing", notes: "Prueba interna" }, database);
-  await updateFulfillmentStatus({ id: orderId, status: "dispatched", notes: "Transportadora de prueba", shipment:{carrier:"coordinadora",trackingNumber:"GUIA-FICTICIA"} }, database);
+  await updateFulfillmentStatus({ id: orderId, status: "dispatched", notes: "Transportadora de prueba", shipment:{carrier:"coordinadora",trackingNumber:"00000000001"} }, database);
   detail = await getOrderDetail(orderId, database);
   const dispatchDate = detail.dispatched_at;
-  assert.equal(detail.shipment_tracking_number,"GUIA-FICTICIA");
+  assert.equal(detail.shipment_tracking_number,"00000000001");
   const dispatchJob = detail.notifications.find(job=>job.notification_type==="customer_dispatched");
   const repaired = await updateFulfillmentStatus({
-    id: orderId, status: "dispatched", notes: "Corrección sin reenviar", shipment:{carrier:"coordinadora",trackingNumber:"GUIA-FICTICIA-CORREGIDA"},
+    id: orderId, status: "dispatched", notes: "Corrección sin reenviar", shipment:{carrier:"coordinadora",trackingNumber:"00000000002"},
   }, database);
   assert.equal(repaired.customerNotificationQueued, false);
   detail=await getOrderDetail(orderId,database);
-  assert.equal(detail.shipment_tracking_number,"GUIA-FICTICIA-CORREGIDA");
+  assert.equal(detail.shipment_tracking_number,"00000000002");
   assert.equal(new Date(detail.dispatched_at).getTime(),new Date(dispatchDate).getTime());
   assert.equal(detail.notifications.find(job=>job.notification_type==="customer_dispatched").id,dispatchJob.id);
   assert.equal(detail.notifications.filter(job=>job.notification_type==="customer_dispatched").length,1);
-  assert.equal(detail.history[0].shipment_change.after.trackingNumber,"GUIA-FICTICIA-CORREGIDA");
+  assert.equal(detail.history[0].shipment_change.after.trackingNumber,"00000000002");
   await assert.rejects(
     updateFulfillmentStatus({ id: orderId, status: "cancelled", notes: "" }, database),
     /motivo de la cancelacion/,

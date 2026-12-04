@@ -24,8 +24,9 @@ de envíos a Resend/WhatsApp y solo usa `POSTGRES_URL_ADMIN_PREVIEW` (sin fallba
 
 - Nuevos despachos exigen transportadora y guía, excepto domicilio propio.
 - Otra transportadora exige nombre; no se admite una URL arbitraria de rastreo.
-- Los portales oficiales se derivan de `lib/shipment.mjs`; el cliente introduce
-  allí la guía recibida. No se han supuesto parámetros de URL no documentados.
+- Los portales oficiales se derivan de `lib/shipment.mjs`; Coordinadora,
+  Inter Rapidísimo y Envía reciben la guía en la URL. Los demás muestran ayuda
+  para entrada manual. Evidencia y límites en `docs/shipment-tracking.md`.
 - Corregir un despacho preserva la fecha original, registra antes/después en el
   historial privado y no encola ni despacha otra notificación.
 - Pedidos históricos sin guía siguen consultables/gestionables. Sin migración,

@@ -10,7 +10,7 @@ const order = {
   reference:"NUTORIA-EJEMPLO-SIN-VALIDEZ", customer_name:"Cliente de demostración",
   shipping_address:"Dirección ficticia de demostración", shipping_address_detail:"Datos ficticios; no corresponde a una compra",
   shipping_city:"Envigado", shipping_region:"Antioquia", subtotal_in_cents:2000000, shipping_in_cents:1600000, total_in_cents:3600000,
-  shipment_carrier:"coordinadora", shipment_tracking_number:"GUIA-FICTICIA-NO-CONSULTAR",
+  shipment_carrier:"coordinadora", shipment_tracking_number:"00000000001", // Synthetic; never query a carrier with this example.
   dispatched_at:"2026-12-04T15:00:00Z", delivered_at:"2026-12-05T15:00:00Z",
   items:[{product_name:"Producto de demostración",presentation:"250 g",quantity:1,unit_price_in_cents:2000000,line_total_in_cents:2000000}],
 };

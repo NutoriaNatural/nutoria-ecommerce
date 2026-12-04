@@ -1,4 +1,4 @@
-import { shipmentCarriers, shipmentTrackingUrl, shipmentCarrierName } from "/lib/shipment.mjs";
+import { shipmentCarriers, shipmentTrackingInfo, shipmentGuideError, shipmentCarrierName } from "/lib/shipment.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -209,6 +209,9 @@ async function loadDetail(id) {
     const guide = node("input"); guide.name = "trackingNumber"; guide.maxLength = 100; guide.value = order.shipment_tracking_number || ""; guideLabel.append(guide);
     const shipmentDate = node("p", order.dispatched_at ? `Fecha de despacho: ${date(order.dispatched_at)}` : "Fecha de despacho: se registra automáticamente al guardar.", "detail-date");
     const tracking = node("a", "Abrir rastreo oficial"); tracking.target = "_blank"; tracking.rel = "noopener noreferrer";
+    const guideHint = node("p", "", "shipment-hint");
+    const trackingInstruction = node("p", "", "shipment-hint");
+    guide.setAttribute("aria-describedby", "shipment-guide-hint"); guideHint.id = "shipment-guide-hint";
     let shipmentDirty = false;
     const syncShipmentFields = () => {
       const enabled = select.value === "dispatched" || (select.value === "delivered" && order.fulfillment_status === "delivered");
@@ -217,12 +220,20 @@ async function loadDetail(id) {
       carrier.disabled = !enabled; carrier.required = required;
       otherLabel.hidden = carrier.value !== "other"; other.disabled = !enabled || otherLabel.hidden; other.required = required && !other.disabled;
       guide.disabled = !enabled; guide.required = required && carrier.value !== "own_delivery";
-      tracking.href = shipmentTrackingUrl({ shipment_carrier: carrier.value, shipment_tracking_number: guide.value });
-      tracking.hidden = !tracking.href || !shipmentTrackingUrl({ shipment_carrier: carrier.value, shipment_tracking_number: guide.value });
+      const carrierInfo = shipmentCarriers.find((item) => item.code === carrier.value);
+      guide.pattern = required ? carrierInfo?.guidePattern || ".*" : ".*";
+      // Do not truncate old guide values. The native control and server validate edits.
+      guide.maxLength = 100;
+      guide.inputMode = carrierInfo?.guidePattern?.startsWith("[0-9]") ? "numeric" : "text";
+      guideHint.textContent = carrierInfo?.guideHint || (carrier.value === "own_delivery" ? "Número de guía opcional para domicilio propio." : "");
+      guideHint.hidden = !guideHint.textContent;
+      const info = shipmentTrackingInfo({ shipment_carrier: carrier.value, shipment_tracking_number: guide.value });
+      tracking.href = info.url; tracking.hidden = !info.url;
+      trackingInstruction.textContent = info.instruction; trackingInstruction.hidden = !info.instruction;
     };
     select.addEventListener("change", syncShipmentFields);
     for (const input of [carrier, other, guide]) input.addEventListener(input === carrier ? "change" : "input", () => { shipmentDirty = true; syncShipmentFields(); });
-    shipmentFields.append(carrierLabel, otherLabel, guideLabel, shipmentDate, tracking,
+    shipmentFields.append(carrierLabel, otherLabel, guideLabel, guideHint, shipmentDate, tracking, trackingInstruction,
       node("p", "Puedes corregir estos datos sin cambiar el estado. Guardarlos no reenvía el correo de despacho.", "shipment-hint"));
     syncShipmentFields();
     const notesLabel = node("label", "Notas internas");
@@ -234,6 +245,8 @@ async function loadDetail(id) {
       event.preventDefault(); save.disabled=true; message.textContent="Guardando…";
       const payload = { id, status:select.value, notes:notes.value };
       if (!shipmentFields.hidden && (shipmentDirty || (select.value === "dispatched" && order.fulfillment_status !== "dispatched"))) {
+        const guideError = guide.value.trim() ? shipmentGuideError(carrier.value, guide.value.trim()) : "";
+        if (guideError) { message.textContent = guideError; save.disabled = false; guide.focus(); return; }
         payload.shipment = { carrier:carrier.value, name:other.value, trackingNumber:guide.value };
       }
       try { await api(`/api/admin/order?id=${encodeURIComponent(id)}`, { method:"PATCH", body:JSON.stringify(payload) }); message.textContent="Estado actualizado."; await loadOrders(); if (selectedId === id) await loadDetail(id); }

@@ -115,6 +115,7 @@ textarea { min-height:7rem; }
 .shipment-fields { min-width:0; margin:0; padding:.85rem; border:1px solid var(--border); border-radius:10px; display:grid; gap:.7rem; background:var(--white); }
 .shipment-fields[hidden] { display:none; }
 .shipment-fields label[hidden],.shipment-fields a[hidden] { display:none; }
+.shipment-fields p[hidden] { display:none; }
 .shipment-fields legend { padding:0 .3rem; font-weight:600; }
 .shipment-fields label { min-width:0; }
 .shipment-fields input,.shipment-fields select { width:100%; min-width:0; box-sizing:border-box; }
