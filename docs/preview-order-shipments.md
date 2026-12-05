@@ -37,6 +37,32 @@ de envíos a Resend/WhatsApp y solo usa `POSTGRES_URL_ADMIN_PREVIEW` (sin fallba
 
 ## Validación
 
+### Aislamiento reforzado (sin modificar Production)
+
+- Configurar `NUTORIA_RUNTIME_ENV=preview` solo para la rama Preview.
+- Usar únicamente `POSTGRES_URL_ADMIN_PREVIEW`, nunca `POSTGRES_URL` como respaldo.
+- Fijar `NUTORIA_PREVIEW_NEON_BRANCH_ID` al ID real de la rama Neon de pruebas,
+  obtenido del panel de Neon (no inferirlo de una URL ni de una variable genérica).
+- Antes de entregar cada conexión a la aplicación se compara ese ID con
+  `current_setting('neon.branch_id', true)`. Si falta o no coincide, se destruye
+  la conexión y no se ejecutan consultas de pedidos.
+- Señales contradictorias o entorno desconocido bloquean la base y los proveedores.
+  La presencia de la credencial Preview también impide identificar Production.
+- Correo y WhatsApp están bloqueados en la cola, en cada proveedor y justo antes
+  de `fetch`, incluso si se configurasen accidentalmente credenciales reales.
+- Antes de una futura integración a Production hará falta una señal de entorno
+  Production explícita y verificada: `VERCEL_ENV=production` o
+  `NUTORIA_RUNTIME_ENV=production`, sin credencial Preview. Este proyecto actualmente
+  no expone automáticamente las variables del sistema de Vercel. No se modifica
+  ahora ninguna configuración de Production ni se autoriza su publicación.
+
+Prueba pendiente mínima, solo con conexión local de pruebas y rama fijada:
+`node --env-file=.env.preview.local tests/shipments-preview.integration.mjs`
+El archivo local debe contener `NUTORIA_RUNTIME_ENV=preview`,
+`POSTGRES_URL_ADMIN_PREVIEW` y `NUTORIA_PREVIEW_NEON_BRANCH_ID`.
+Prueba domicilio propio, lectura tras reconectar, corrección de guías e historial,
+sin duplicar trabajos ni contactar proveedores, y elimina únicamente su pedido ficticio.
+
 Pruebas aisladas:
 `node --test --test-isolation=none tests/order-shipments.test.mjs tests/admin-modernization.test.mjs tests/admin-panel.test.mjs tests/admin-auth.test.mjs tests/admin-preview-isolation.test.mjs tests/customer-notifications.test.mjs`
 

@@ -1,7 +1,8 @@
 import { getDatabase } from "../../db/client.mjs";
+import { runtimeEnvironment } from "../../lib/runtime-environment.mjs";
 
 export default async function handler(request, response) {
-  if (process.env.VERCEL_ENV !== "preview") {
+  if (runtimeEnvironment() !== "preview") {
     return response.status(404).json({ error: "No encontrado." });
   }
 
@@ -10,7 +11,7 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: "Método no permitido." });
   }
 
-  if (!process.env.POSTGRES_URL) {
+  if (!process.env.POSTGRES_URL_ADMIN_PREVIEW || !process.env.NUTORIA_PREVIEW_NEON_BRANCH_ID) {
     return response.status(503).json({
       service: "postgres",
       configured: false,
