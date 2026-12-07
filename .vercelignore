@@ -1,0 +1,16 @@
+# Do not deploy the fixed-data email demonstration gallery.
+api/preview/order-emails.js
+lib/preview-email-gallery.mjs
+scripts/preview-followup-emails.mjs
+
+# Private files, local tooling and test-only material are never public assets.
+.env
+.env.*
+.git
+.vercel
+node_modules
+debug.log
+*.log
+tests
+docs
+*.test.mjs
