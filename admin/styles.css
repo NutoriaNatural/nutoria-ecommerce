@@ -136,12 +136,16 @@ textarea { min-height:7rem; }
 .toolbar label { min-width:0; }
 .toolbar input,.toolbar select { min-width:0; font-size:14px; }
 .filter-actions { display:flex; flex-wrap:wrap; gap:.6rem; grid-column:1/-1; }
+.filter-actions button { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; height:40px; min-height:40px; padding:0 1rem; }
+.filter-actions svg,.calendar-toggle svg { width:18px; height:18px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.filter-actions #clear-filters { background:var(--white); }
+.filter-actions #refresh { background:var(--gold); }
 .date-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
 .date-filter { position:relative; min-width:0; }
 .date-filter > label { margin-bottom:.5rem; }
-.date-control { display:flex; gap:.3rem; }
-.date-control input { width:100%; padding:.7rem .45rem; }
-.calendar-toggle { flex-shrink:0; padding:.4rem .55rem; font-size:20px; }
+.date-control { position:relative; cursor:pointer; }
+.date-control input { width:100%; padding:.7rem 2.5rem .7rem .65rem; cursor:pointer; }
+.calendar-toggle { position:absolute; right:1px; top:1px; width:36px; height:calc(100% - 2px); min-height:0; display:flex; align-items:center; justify-content:center; padding:0; background:transparent; border:0; border-radius:0 10px 10px 0; }
 .calendar-popover { position:absolute; top:calc(100% + .4rem); left:0; z-index:5; width:304px; max-width:calc(100vw - 2rem); padding:.7rem; border:1px solid var(--border); border-radius:14px; background:var(--white); box-shadow:0 10px 35px #04261626; }
 .date-filter:last-child .calendar-popover { left:auto; right:0; }
 .calendar-nav { display:flex; gap:.25rem; align-items:center; margin-bottom:.5rem; }
@@ -154,9 +158,12 @@ textarea { min-height:7rem; }
 .calendar-grid button { min-width:0; min-height:36px; padding:.2rem; font-size:13px; background:var(--ivory); border-radius:8px; }
 .calendar-grid button[aria-current="date"] { border-color:var(--gold); }
 .calendar-grid button[aria-pressed="true"] { background:var(--green); color:white; }
-.orders-pagination { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:.75rem; margin:0 0 1rem; }
-.orders-pagination label { font-size:12px; }
-.orders-pagination select { width:90px; }
+.results-toolbar { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:.75rem 0; }
+.results-toolbar .message { flex:1; min-width:0; margin:0; min-height:0; text-wrap:balance; }
+.page-size-label { display:flex; flex-shrink:0; align-items:center; gap:.5rem; font-size:12px; }
+.page-size-label select { width:72px; padding:.5rem; min-height:40px; }
+.orders-column { min-width:0; }
+.orders-pagination { display:flex; justify-content:center; margin:.85rem 0 0; }
 .page-navigation { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; font-size:13px; }
 .page-navigation button { padding:.5rem .75rem; }
 .copy-shipping { margin-top:.85rem; }
@@ -166,7 +173,14 @@ textarea { min-height:7rem; }
   main { width:calc(100% - 2rem); margin-top:1.25rem; }
   .admin-header { gap:.75rem; padding:.85rem 1rem; } .admin-header h1 { font-size:24px; }
   .admin-header img { width:52px; height:52px; } .admin-header button { padding:.5rem .65rem; font-size:12px; }
-  .toolbar { gap:.75rem; } .toolbar label { min-width:0; flex:1; }
+  .toolbar { gap:.65rem; } .toolbar label { min-width:0; flex:1; }
+  .toolbar .status-filter { grid-column:1/-1; }
+  .filter-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+  .filter-actions button { width:100%; height:44px; min-height:44px; padding:0 .5rem; gap:.4rem; }
+  .results-toolbar { gap:.5rem; margin:.7rem 0; }
+  .page-size-label { gap:.35rem; }
+  .page-size-label span { max-width:68px; line-height:1.35; }
+  .page-size-label select { width:64px; }
   .order-detail { padding:1rem; border-radius:14px; } .detail-heading h2 { font-size:18px; }
   .detail-grid { grid-template-columns:1fr; gap:.6rem; }
   .detail-close { padding:.45rem .65rem; } .status-form { padding:.9rem; }

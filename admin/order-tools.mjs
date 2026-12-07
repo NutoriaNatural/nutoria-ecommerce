@@ -45,13 +45,17 @@ export function attachCalendar(root, onChange) {
     }
     popup.append(grid);
   }
-  toggle.addEventListener("click",()=>{
-    if(!popup.hidden){close();return;}
+  function open(focusCalendar = true) {
     document.querySelectorAll(".calendar-popover").forEach(p=>{p.hidden=true;});
     document.querySelectorAll(".calendar-toggle").forEach(b=>b.setAttribute("aria-expanded","false"));
     let iso=bogotaDay();try{iso=inputDay(input.value)||iso;}catch{}
-    [year,month]=iso.split("-").map(Number);month-=1;render();popup.hidden=false;toggle.setAttribute("aria-expanded","true");popup.querySelector("select").focus();
+    [year,month]=iso.split("-").map(Number);month-=1;render();popup.hidden=false;toggle.setAttribute("aria-expanded","true");if(focusCalendar)popup.querySelector("select").focus();
+  }
+  toggle.addEventListener("click",()=>{if(popup.hidden)open();else close();});
+  root.querySelector(".date-control").addEventListener("click",event=>{
+    if(!event.target.closest("button")&&popup.hidden)open(false);
   });
+  input.addEventListener("keydown",event=>{if(event.key==="ArrowDown"){event.preventDefault();open();}});
   root.addEventListener("keydown",event=>{if(event.key==="Escape"){close();toggle.focus();}});
   // The clicked arrow may have been replaced during render; use its original event path.
   document.addEventListener("click",event=>{if(!event.composedPath().includes(root))close();});
