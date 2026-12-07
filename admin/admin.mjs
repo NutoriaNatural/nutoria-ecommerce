@@ -1,4 +1,5 @@
 import { shipmentCarriers, shipmentTrackingInfo, shipmentGuideError, shipmentCarrierName } from "/lib/shipment.mjs";
+import { inputDay, shippingText, attachCalendar } from "/admin/order-tools.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const loginView = $("#login-view");
@@ -8,6 +9,10 @@ const detail = $("#order-detail");
 const logout = $("#logout");
 let selectedId = null;
 let detailRequest = 0;
+let listRequest = 0;
+let currentPage = 1;
+let pageCount = 1;
+let searchTimer;
 const desktopLayout = window.matchMedia("(min-width: 900px)");
 
 function placeDetail() {
@@ -44,7 +49,7 @@ const notificationStatusLabels = { pending: "Pendiente", processing: "Procesando
 const paymentLabels = { pending: "Pago pendiente", approved: "Pago aprobado", declined: "Pago rechazado", voided: "Pago anulado", error: "Error de pago" };
 const notificationTypeLabels = { payment_approved: "Pago aprobado", customer_order_confirmed: "Confirmación", customer_preparing: "Preparación", customer_dispatched: "Despacho", customer_delivered: "Entrega", customer_cancelled: "Cancelación" };
 const money = (cents) => new Intl.NumberFormat("es-CO", { style:"currency", currency:"COP", maximumFractionDigits:0 }).format(Number(cents) / 100);
-const date = (value) => value ? new Intl.DateTimeFormat("es-CO", { dateStyle:"medium", timeStyle:"short" }).format(new Date(value)) : "—";
+const date = (value) => value ? new Intl.DateTimeFormat("es-CO", { timeZone:"America/Bogota", dateStyle:"medium", timeStyle:"short" }).format(new Date(value)) : "—";
 
 async function api(url, options = {}) {
   const response = await fetch(url, { ...options, headers:{ "Content-Type":"application/json", ...options.headers } });
@@ -66,10 +71,18 @@ function showAuthenticated(authenticated) {
 }
 
 async function loadOrders() {
+  clearTimeout(searchTimer);
+  const request = ++listRequest;
   $("#orders-message").textContent = "Consultando pedidos…";
+  $("#previous-page").disabled = $("#next-page").disabled = true;
   try {
     const status = $("#status-filter").value;
-    const { orders } = await api(`/api/admin/orders${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+    const from = inputDay($("#date-from").value), to = inputDay($("#date-to").value);
+    if (from && to && from > to) throw new TypeError("Desde no puede ser posterior a Hasta.");
+    const params = new URLSearchParams({ status, q:$("#order-search").value, from, to, page:String(currentPage), pageSize:$("#page-size").value });
+    const { orders, total, page, pages } = await api(`/api/admin/orders?${params}`);
+    if (request !== listRequest) return;
+    currentPage = page; pageCount = pages;
     if (detail.parentElement === list) $(".orders-layout").append(detail);
     list.replaceChildren();
     if (!orders.length) list.append(node("p", "No hay pedidos con este filtro."));
@@ -90,8 +103,12 @@ async function loadOrders() {
     }
     if (selectedId && !orders.some((order) => order.id === selectedId)) closeDetail();
     placeDetail();
-    $("#orders-message").textContent = `${orders.length} pedido${orders.length === 1 ? "" : "s"}.`;
+    $("#orders-message").textContent = `${total} resultado${total === 1 ? "" : "s"}${total ? ` · Mostrando ${(page - 1) * Number($("#page-size").value) + 1}–${(page - 1) * Number($("#page-size").value) + orders.length}` : ""}.`;
+    $("#page-summary").textContent = `Página ${page} de ${pages}`;
+    $("#previous-page").disabled = page <= 1;
+    $("#next-page").disabled = page >= pages;
   } catch (error) {
+    if (request !== listRequest) return;
     if (error.status === 401) return showAuthenticated(false);
     $("#orders-message").textContent = error.message;
   }
@@ -161,7 +178,14 @@ async function loadDetail(id) {
       const row = totals.insertRow(); row.append(node("th", label), node("td", money(value)));
     }
     detail.append(itemsTitle, items, totals);
-    detail.append(node("h3", "Cliente y envío"), grid);
+    const copy = node("button", "Copiar datos de envío", "secondary copy-shipping");
+    copy.type = "button";
+    const copied = node("p", "", "message copy-message"); copied.setAttribute("role", "status");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(shippingText(order)); copied.textContent = "Datos de envío copiados"; }
+      catch { copied.textContent = "No se pudieron copiar los datos. Revisa el permiso del portapapeles e inténtalo de nuevo."; }
+    });
+    detail.append(node("h3", "Cliente y envío"), grid, copy, copied);
     const notificationsPanel = node("details", null, "detail-disclosure");
     notificationsPanel.append(node("summary", "Notificaciones"));
     if (!order.notifications.length) notificationsPanel.append(node("p", "Aún no hay notificaciones asociadas."));
@@ -302,9 +326,23 @@ $("#login-form").addEventListener("submit", async (event) => {
   try { await api("/api/admin/session", { method:"POST", body:JSON.stringify({ password:$("#password").value }) }); $("#password").value=""; showAuthenticated(true); await loadOrders(); }
   catch (error) { message.textContent=error.message; }
 });
-logout.addEventListener("click", async () => { await api("/api/admin/session", { method:"DELETE" }); closeDetail(); showAuthenticated(false); });
+logout.addEventListener("click", async () => { clearTimeout(searchTimer); listRequest += 1; await api("/api/admin/session", { method:"DELETE" }); closeDetail(); list.replaceChildren(); showAuthenticated(false); });
 $("#refresh").addEventListener("click", loadOrders);
-$("#status-filter").addEventListener("change", loadOrders);
+function filtersChanged(debounce = false) {
+  clearTimeout(searchTimer); listRequest += 1; currentPage = 1;
+  $("#previous-page").disabled = $("#next-page").disabled = true;
+  if (debounce) searchTimer = setTimeout(loadOrders, 300);
+  else loadOrders();
+}
+$("#order-search").addEventListener("input", () => filtersChanged(true));
+for (const selector of ["#status-filter", "#date-from", "#date-to", "#page-size"]) $(selector).addEventListener("change", () => filtersChanged());
+const closeCalendars = [...document.querySelectorAll(".date-filter")].map(root => attachCalendar(root, () => filtersChanged()));
+$("#clear-filters").addEventListener("click", () => {
+  for (const selector of ["#order-search", "#status-filter", "#date-from", "#date-to"]) $(selector).value = "";
+  closeCalendars.forEach(close => close()); filtersChanged();
+});
+$("#previous-page").addEventListener("click", () => { if(currentPage > 1){ currentPage -= 1; loadOrders(); } });
+$("#next-page").addEventListener("click", () => { if(currentPage < pageCount){ currentPage += 1; loadOrders(); } });
 placeDetail();
 
 try {

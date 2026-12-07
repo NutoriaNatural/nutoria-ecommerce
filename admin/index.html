@@ -30,6 +30,9 @@
 
     <section id="orders-view" hidden>
       <div class="toolbar">
+        <label class="search-filter">Buscar pedido
+          <input id="order-search" type="search" maxlength="200" placeholder="Nombre, documento, teléfono, correo o referencia" autocomplete="off">
+        </label>
         <label>Filtrar por estado
           <select id="status-filter">
             <option value="">Todos</option>
@@ -41,9 +44,25 @@
             <option value="cancelled">Cancelado</option>
           </select>
         </label>
-        <button id="refresh" class="secondary">Actualizar</button>
+        <div class="date-filters">
+          <div class="date-filter">
+            <label for="date-from">Desde</label>
+            <div class="date-control"><input id="date-from" placeholder="DD/MM/AAAA" maxlength="10" inputmode="numeric" aria-label="Desde, DD/MM/AAAA"><button type="button" class="calendar-toggle secondary" aria-label="Abrir calendario Desde" aria-expanded="false" aria-controls="calendar-from">▦</button></div>
+            <div id="calendar-from" class="calendar-popover" role="dialog" aria-label="Calendario Desde" hidden></div>
+          </div>
+          <div class="date-filter">
+            <label for="date-to">Hasta</label>
+            <div class="date-control"><input id="date-to" placeholder="DD/MM/AAAA" maxlength="10" inputmode="numeric" aria-label="Hasta, DD/MM/AAAA"><button type="button" class="calendar-toggle secondary" aria-label="Abrir calendario Hasta" aria-expanded="false" aria-controls="calendar-to">▦</button></div>
+            <div id="calendar-to" class="calendar-popover" role="dialog" aria-label="Calendario Hasta" hidden></div>
+          </div>
+        </div>
+        <div class="filter-actions"><button id="clear-filters" class="secondary" type="button">Limpiar filtros</button><button id="refresh" class="secondary" type="button">Actualizar</button></div>
       </div>
       <p id="orders-message" class="message" role="status"></p>
+      <nav class="orders-pagination" aria-label="Paginación de pedidos">
+        <label>Pedidos por página<select id="page-size"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
+        <div class="page-navigation"><button id="previous-page" class="secondary" type="button" disabled>Anterior</button><span id="page-summary" aria-live="polite">Página 1 de 1</span><button id="next-page" class="secondary" type="button" disabled>Siguiente</button></div>
+      </nav>
       <div class="orders-layout">
         <div id="orders-list" class="orders-list" aria-label="Lista de pedidos"></div>
         <article id="order-detail" class="order-detail" aria-live="polite">

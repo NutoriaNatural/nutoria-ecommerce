@@ -1,5 +1,5 @@
 import { isAdminRequest } from "../../lib/admin-auth.mjs";
-import { listOrders } from "../../lib/admin-orders.mjs";
+import { searchOrders } from "../../lib/admin-orders.mjs";
 
 const json = (response, status, body) => {
   response.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -14,8 +14,8 @@ export default async function handler(request, response) {
     return json(response, 405, { error: "Metodo no permitido." });
   }
   try {
-    const orders = await listOrders({ status: request.query?.status });
-    return json(response, 200, { orders });
+    const { status, q, from, to, page, pageSize } = request.query || {};
+    return json(response, 200, await searchOrders({ status, q, from, to, page, pageSize }));
   } catch (error) {
     if (error instanceof TypeError) return json(response, 400, { error: error.message });
     console.error("No fue posible listar los pedidos.", { code: error.code });

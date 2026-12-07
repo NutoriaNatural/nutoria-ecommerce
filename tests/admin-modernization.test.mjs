@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { shipmentCarriers, shipmentTrackingInfo, shipmentGuideError, shipmentCarrierName } from "../lib/shipment.mjs";
+const toolsSource = readFileSync(new URL("../admin/order-tools.mjs", import.meta.url), "utf8").replace('"/lib/order-search.mjs"', JSON.stringify(new URL("../lib/order-search.mjs", import.meta.url).href));
+const { inputDay, shippingText, attachCalendar } = await import(`data:text/javascript;base64,${Buffer.from(toolsSource).toString("base64")}`);
 
 // Minimal isolated DOM: runs the actual UI with fictional data and no network.
 class Element {
@@ -21,7 +23,8 @@ class Element {
 const order = (id) => ({ id, reference: `DEMO-${id}`, fulfillment_status: "ready_to_prepare", payment_status: "approved", customer_name: "Cliente ficticio", document_number: "DOCUMENTO-DEMO", customer_phone: "TEL-DEMO", customer_email: "demo@example.test", shipping_address: "Dirección ficticia", shipping_address_detail: "Indicaciones ficticias", shipping_region: "Departamento demo", shipping_city: "Ciudad demo", created_at: "2026-12-02T12:00:00Z", fulfillment_notes: "", subtotal_in_cents: 2000000, shipping_in_cents: 1600000, total_in_cents: 3600000, items: [{product_name:"Producto demo", presentation:"250g", quantity:1, line_total_in_cents:2000000}], history:[{fulfillment_status:"ready_to_prepare", changed_by:"wompi", created_at:"2026-12-02T12:00:00Z", notes:"Registro ficticio"}], notifications:[{notification_type:"customer_order_confirmed",channel:"customer_email",status:"sent",attempts:1}] });
 async function setup(desktop = false, notificationStatus = "sent") {
   const root = new Element("main"); const nodes = {};
-  for (const id of ["login-view","orders-view","orders-list","order-detail","logout","orders-message","status-filter","login-form","login-message","password","refresh"]) nodes[`#${id}`] = new Element("div");
+  for (const id of ["login-view","orders-view","orders-list","order-detail","logout","orders-message","status-filter","login-form","login-message","password","refresh","order-search","date-from","date-to","page-size","previous-page","next-page","page-summary","clear-filters"]) nodes[`#${id}`] = new Element("div");
+  nodes["#page-size"].value = "20";
   nodes[".orders-layout"] = new Element("div"); root.append(nodes[".orders-layout"]); nodes[".orders-layout"].append(nodes["#orders-list"], nodes["#order-detail"]);
   const media = {matches:desktop, addEventListener(type, listener) {this.listener=listener;} };
   const requests = []; const pending = new Map(); let delay = false;
@@ -29,7 +32,7 @@ async function setup(desktop = false, notificationStatus = "sent") {
     requests.push({url, ...options});
     let body;
     if (url === "/api/admin/session") body={authenticated:false,configured:true};
-    else if (url.startsWith("/api/admin/orders")) body={orders:[order("A"),order("B")]};
+    else if (url.startsWith("/api/admin/orders")) body={orders:[order("A"),order("B")],total:2,page:1,pages:1,pageSize:20};
     else if (url.startsWith("/api/admin/order?")) {
       const id = new URL(url,"https://example.test").searchParams.get("id");
       const fixture = order(id);
@@ -40,8 +43,8 @@ async function setup(desktop = false, notificationStatus = "sent") {
     else throw Error(`Unexpected mock request ${url}`);
     return {ok:true,json:async()=>body};
   };
-  const source = readFileSync(new URL("../admin/admin.mjs",import.meta.url),"utf8").replace(/^import .*shipment\.mjs";\s*/m, "");
-  const api = await vm.runInNewContext(`(async()=>{${source}\nreturn {loadOrders,loadDetail,closeDetail};})()`, {shipmentCarriers,shipmentTrackingInfo,shipmentGuideError,shipmentCarrierName,document:{querySelector:selector=>nodes[selector],querySelectorAll:selector=>root.querySelectorAll(selector),createElement:tag=>new Element(tag),createTextNode:text=>new Element("text",text)},window:{matchMedia:()=>media,confirm:()=>true},fetch,Intl,Date,console,alert:()=>{}});
+  const source = readFileSync(new URL("../admin/admin.mjs",import.meta.url),"utf8").replace(/^import .*;\s*/gm, "");
+  const api = await vm.runInNewContext(`(async()=>{${source}\nreturn {loadOrders,loadDetail,closeDetail};})()`, {shipmentCarriers,shipmentTrackingInfo,shipmentGuideError,shipmentCarrierName,inputDay,shippingText,attachCalendar,URLSearchParams,setTimeout,clearTimeout,document:{querySelector:selector=>nodes[selector],querySelectorAll:selector=>root.querySelectorAll(selector),createElement:tag=>new Element(tag),createTextNode:text=>new Element("text",text)},window:{matchMedia:()=>media,confirm:()=>true},fetch,Intl,Date,console,alert:()=>{}});
   await api.loadOrders(); return {api,nodes,media,requests,pending,setDelay:value=>{delay=value;}};
 }
 test("móvil abre debajo de la tarjeta, cierra y conserva un único detalle al cambiar", async () => {
