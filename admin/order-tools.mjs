@@ -30,9 +30,9 @@ export function attachCalendar(root, onChange) {
     for(let m=0;m<12;m++){const o=create("option",new Intl.DateTimeFormat("es-CO",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2026,m,1))));o.value=m;months.append(o);}
     for(let y=1900;y<=Math.max(Number(bogotaDay().slice(0,4))+1,year);y++){const o=create("option",String(y));o.value=y;years.append(o);}
     months.value=month;years.value=year;
-    const move = delta => { const d=new Date(Date.UTC(year,month+delta,1)); if(d.getUTCFullYear()<1900||d.getUTCFullYear()>9999)return;year=d.getUTCFullYear();month=d.getUTCMonth();render(); };
+    const move = delta => { const d=new Date(Date.UTC(year,month+delta,1)); if(d.getUTCFullYear()<1900||d.getUTCFullYear()>9999)return;year=d.getUTCFullYear();month=d.getUTCMonth();render();popup.querySelector(delta<0?'.calendar-nav button:first-child':'.calendar-nav button:last-child').focus(); };
     previous.addEventListener("click",()=>move(-1));next.addEventListener("click",()=>move(1));
-    months.addEventListener("change",()=>{month=Number(months.value);render();});years.addEventListener("change",()=>{year=Number(years.value);render();});
+    months.addEventListener("change",()=>{month=Number(months.value);render();popup.querySelector('select[aria-label="Mes"]').focus();});years.addEventListener("change",()=>{year=Number(years.value);render();popup.querySelector('select[aria-label="Año"]').focus();});
     nav.append(previous,months,years,next);popup.append(nav);
     const grid=create("div");grid.className="calendar-grid";
     for(const day of ["L","M","X","J","V","S","D"])grid.append(create("span",day));
@@ -53,6 +53,7 @@ export function attachCalendar(root, onChange) {
     [year,month]=iso.split("-").map(Number);month-=1;render();popup.hidden=false;toggle.setAttribute("aria-expanded","true");popup.querySelector("select").focus();
   });
   root.addEventListener("keydown",event=>{if(event.key==="Escape"){close();toggle.focus();}});
-  document.addEventListener("click",event=>{if(!root.contains(event.target))close();});
+  // The clicked arrow may have been replaced during render; use its original event path.
+  document.addEventListener("click",event=>{if(!event.composedPath().includes(root))close();});
   return close;
 }
