@@ -92,7 +92,7 @@
     </section>
     <section id="clients-view" class="commercial-view" aria-labelledby="clients-title" hidden>
       <h2 id="clients-title">Clientes</h2><label class="client-search-label">Buscar cliente<input type="search" id="client-search" maxlength="200" placeholder="Nombre, documento, teléfono o correo" autocomplete="off"></label>
-      <p class="commercial-note">Compras pagadas vigentes: pagos aprobados sin cancelación. Los datos históricos no se modifican. Los contactos ambiguos se muestran sin fusionar.</p>
+      <details class="commercial-help"><summary>Cómo se identifican los clientes</summary><p class="commercial-note">Se prioriza el documento. Los contactos ambiguos se muestran sin fusionar. Las compras pagadas y el total comprado incluyen pagos aprobados sin cancelación; no se modifican datos históricos.</p></details>
       <p id="clients-message" class="message" role="status"></p><div id="clients-list" class="client-list"></div>
       <nav class="orders-pagination" aria-label="Paginación de clientes"><div class="page-navigation"><button id="clients-previous" class="secondary" type="button" disabled>Anterior</button><span id="clients-page-summary">Página 1 de 1</span><button id="clients-next" class="secondary" type="button" disabled>Siguiente</button></div></nav>
       <article id="client-detail" class="commercial-card" aria-live="polite" hidden></article>

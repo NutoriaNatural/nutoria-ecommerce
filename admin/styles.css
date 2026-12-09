@@ -168,6 +168,23 @@ textarea { min-height:7rem; }
 .page-navigation button { padding:.5rem .75rem; }
 .copy-shipping { margin-top:.85rem; }
 .copy-message:empty { display:none; }
+#remission-message:empty { display:none; }
+.document-actions + #remission-message + h3 { margin-top:.8rem; }
+.document-actions button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:36px; padding:.4rem .65rem; line-height:1.35; }
+.document-actions svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.commercial-help { margin:.6rem 0; font-size:13px; }
+.commercial-help summary { cursor:pointer; font-weight:600; }
+.commercial-help p { margin:.5rem 0; }
+.sales-secondary p { font-size:13px; margin:.4rem 0; }
+.client-contact { margin:.15rem 0; font-size:13px; overflow-wrap:break-word; word-break:normal; }
+.client-contact b { font-weight:700; }
+.client-history-mobile { display:none; }
+.client-history-desktop { overflow-wrap:normal; }
+.client-history-desktop .order-history-link { overflow-wrap:normal; word-break:normal; }
+.client-history-card { padding:.8rem 0; border-bottom:1px solid var(--border); }
+.client-order-reference { display:block; overflow-wrap:normal; word-break:normal; white-space:normal; font-size:13px; }
+.client-history-card button { min-height:36px; margin-top:.4rem; padding:.4rem .7rem; }
+@media(max-width:599px){.client-history-desktop{display:none}.client-history-mobile{display:block}.client-history-card{overflow-wrap:break-word;word-break:normal}.client-card{overflow-wrap:break-word;word-break:normal}}
 .admin-navigation { display:flex; gap:.5rem; margin-bottom:1.25rem; }
 .admin-navigation button { background:white; border-color:var(--border); min-width:100px; }
 .admin-navigation button[aria-pressed="true"] { background:var(--green); color:white; }

@@ -148,7 +148,12 @@ async function loadDetail(id) {
     detail.replaceChildren(heading, badges, created);
     const documents = node("div", null, "document-actions");
     for (const [action, label] of [["download", "Descargar remisión PDF"], ["print", "Imprimir remisión"]]) {
-      const button = node("button", label, "secondary"); button.type = "button"; button.disabled = order.payment_status !== "approved";
+      const button = node("button", null, "secondary"); button.type = "button"; button.disabled = order.payment_status !== "approved";
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("viewBox", "0 0 24 24"); icon.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(icon.namespaceURI, "path");
+      path.setAttribute("d", action === "print" ? "M6 8V3h12v5M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1" : "M14 3H5v18h14V8zM14 3v6h5M8 13h8M8 17h6");
+      icon.append(path); button.append(icon, node("span", label));
       button.addEventListener("click", () => window.dispatchEvent(new CustomEvent("nutoria:remission", { detail:{id, action, button} })));
       documents.append(button);
     }
