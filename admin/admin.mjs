@@ -68,6 +68,10 @@ function showAuthenticated(authenticated) {
   loginView.hidden = authenticated;
   ordersView.hidden = !authenticated;
   logout.hidden = !authenticated;
+  const navigation = $("#admin-navigation");
+  if (navigation) navigation.hidden = !authenticated;
+  for (const name of ["sales", "clients"]) { const view = $(`#${name}-view`); if (view) view.hidden = true; }
+  document.querySelectorAll("[data-admin-view]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.adminView === "orders")));
 }
 
 async function loadOrders() {
@@ -142,6 +146,15 @@ async function loadDetail(id) {
     badges.append(node("span", labels[order.fulfillment_status] || order.fulfillment_status, `badge badge--${order.fulfillment_status}`), node("span", paymentLabels[order.payment_status] || order.payment_status, `badge badge--payment-${order.payment_status}`));
     const created = node("p", `Creado: ${date(order.created_at)}`, "detail-date");
     detail.replaceChildren(heading, badges, created);
+    const documents = node("div", null, "document-actions");
+    for (const [action, label] of [["download", "Descargar remisión PDF"], ["print", "Imprimir remisión"]]) {
+      const button = node("button", label, "secondary"); button.type = "button"; button.disabled = order.payment_status !== "approved";
+      button.addEventListener("click", () => window.dispatchEvent(new CustomEvent("nutoria:remission", { detail:{id, action, button} })));
+      documents.append(button);
+    }
+    if (order.payment_status !== "approved") documents.append(node("small", "Disponible cuando el pago esté aprobado."));
+    const documentMessage = node("p", "", "message"); documentMessage.id = "remission-message"; documentMessage.setAttribute("role", "status");
+    detail.append(documents, documentMessage);
     const grid = node("div", null, "detail-grid");
     addField(grid, "Nombre completo", order.customer_name);
     addField(grid, "Documento", order.document_number || "No registrado");
@@ -336,13 +349,19 @@ function filtersChanged(debounce = false) {
 }
 $("#order-search").addEventListener("input", () => filtersChanged(true));
 for (const selector of ["#status-filter", "#date-from", "#date-to", "#page-size"]) $(selector).addEventListener("change", () => filtersChanged());
-const closeCalendars = [...document.querySelectorAll(".date-filter")].map(root => attachCalendar(root, () => filtersChanged()));
+const closeCalendars = [...document.querySelectorAll("#orders-view .date-filter")].map(root => attachCalendar(root, () => filtersChanged()));
 $("#clear-filters").addEventListener("click", () => {
   for (const selector of ["#order-search", "#status-filter", "#date-from", "#date-to"]) $(selector).value = "";
   closeCalendars.forEach(close => close()); filtersChanged();
 });
 $("#previous-page").addEventListener("click", () => { if(currentPage > 1){ currentPage -= 1; loadOrders(); } });
 $("#next-page").addEventListener("click", () => { if(currentPage < pageCount){ currentPage += 1; loadOrders(); } });
+window.addEventListener("nutoria:open-order", async event => {
+  for (const selector of ["#status-filter", "#date-from", "#date-to"]) $(selector).value = "";
+  $("#order-search").value = event.detail.reference; currentPage = 1; clearTimeout(searchTimer);
+  await loadOrders(); await loadDetail(event.detail.id);
+});
+window.addEventListener("nutoria:session-expired", () => { listRequest += 1; closeDetail(); showAuthenticated(false); });
 placeDetail();
 
 try {
