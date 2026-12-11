@@ -128,7 +128,7 @@ function renderEditor({ resetView = false } = {}) {
 
   form.append(node('h3', 'Presentaciones y precios'));
   const table = node('table', null, 'product-variants-table'); table.setAttribute('aria-label', 'Presentaciones y precios en pesos colombianos'); const head = node('thead'), header = node('tr');
-  for (const title of ['Presentación', 'Precio COP', 'Estado']) { const th = node('th', title); th.scope = 'col'; header.append(th); } head.append(header); table.append(head);
+  for (const title of ['Presentación', 'Precio COP', 'Estado', '']) { const th = node('th', title); th.scope = 'col'; if (!title) th.setAttribute('aria-label', 'Acciones'); header.append(th); } head.append(header); table.append(head);
   const body = node('tbody');
   draft.options.forEach((option, index) => {
     const key = editorListKeys(draft.options)[index];
@@ -137,16 +137,22 @@ function renderEditor({ resetView = false } = {}) {
     presentation.setAttribute('aria-label', 'Presentación'); presentation.addEventListener('input', () => { option.presentation = presentation.value; mark(); });
     const price = editorControl(input(option.price, 'number'), `${key}:price`); price.min = 1; price.max = 100000000; price.step = 1; price.required = true; price.setAttribute('aria-label', `Precio COP ${option.presentation}`); price.addEventListener('input', () => { option.price = price.value; mark(); });
     const status = editorControl(statusSelect(option.status, value => { option.status = value; mark(); }), `${key}:status`); status.setAttribute('aria-label', `Estado ${option.presentation}`);
-    const remove = editorControl(button('Quitar presentación', () => {
+    const remove = editorControl(button('', () => {
       if (!removeProductOption(draft, original, index, message => confirm(message))) return;
       const nextKey = editorListKeys(draft.options)[Math.min(index, draft.options.length - 1)];
       form.querySelector(`[data-editor-focus="${nextKey}:price"]`)?.focus({ preventScroll: true });
       mark(); renderEditor();
     }, 'secondary product-option-remove'), `${key}:remove`);
     remove.disabled = draft.options.length <= 1;
-    remove.setAttribute('aria-label', `Quitar presentación ${option.presentation || 'nueva'}`);
+    remove.setAttribute('aria-label', 'Quitar presentación');
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('width', '20'); icon.setAttribute('height', '20'); icon.setAttribute('aria-hidden', 'true'); icon.setAttribute('focusable', 'false');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7');
+    path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '1.7'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round'); icon.append(path); remove.append(icon);
     if (remove.disabled) remove.title = 'Conserva al menos una presentación válida.';
-    a.append(presentation, remove); b.append(price); c.append(status); row.append(a, b, c); body.append(row);
+    const actions = node('td'); actions.append(remove);
+    a.append(presentation); b.append(price); c.append(status); row.append(a, b, c, actions); body.append(row);
   }); table.append(body); form.append(table);
   form.append(button('+ Agregar presentación', () => {
     if (!original && draft.options.length === 1 && draft.options[0].id === 'single') draft.options[0].id = 'v-' + crypto.randomUUID().slice(0, 8);
