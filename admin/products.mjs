@@ -1,16 +1,18 @@
 import { createProductEditorNavigation } from './product-editor-navigation.mjs';
 import { updateProductName } from './product-url.mjs';
+import { editorControl, editorListKeys, moveEditorItem, removeEditorItem, captureEditorView, replaceEditorView, editorDraftAfterSave } from './product-editor-view-state.mjs';
 
 const $ = selector => document.querySelector(selector);
 const node = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
 const labels = { available: 'Disponible', sold_out: 'Agotado', hidden: 'Oculto' };
 let categories = [], page = 1, pages = 1, loading = 0, editorRequest = 0, timer, draft = null, original = null, dirty = false, saving = false;
 let urlEdited = false;
+let editRevision = 0;
 const input = (value, type = 'text') => { const e = document.createElement('input'); e.type = type; e.value = value ?? ''; return e; };
-const button = (text, action, className = 'secondary') => { const e = node('button', text, className); e.type = 'button'; e.addEventListener('click', action); return e; };
+const button = (text, action, className = 'secondary') => { const e = node('button', text, className); e.type = 'button'; editorControl(e, `action:${text}`); e.addEventListener('click', action); return e; };
 const field = (label, control) => { const e = node('label', label); e.append(control); return e; };
 const statusSelect = (value, update) => { const e = node('select'); for (const [key, label] of Object.entries(labels)) { const o = node('option', label); o.value = key; e.append(o); } e.value = value; e.addEventListener('change', () => update(e.value)); return e; };
-const mark = () => { dirty = true; const e = $('#product-save-message'); if (e) e.textContent = 'Cambios sin guardar'; };
+const mark = () => { editRevision++; dirty = true; const e = $('#product-save-message'); if (e) e.textContent = 'Cambios sin guardar'; };
 const mayLeave = () => !saving && (!dirty || confirm('Hay cambios sin guardar. ¿Quieres descartarlos?'));
 const editorNavigation = createProductEditorNavigation({
   listPanel: $('#products-list-panel'), editorPanel: $('.product-editor-panel'),
@@ -71,63 +73,69 @@ async function openProduct(id) {
     const data = await api({ id }); if (request !== editorRequest) return;
     categories = data.categories;
     original = structuredClone(data.product); draft = { ...structuredClone(data.product), options: data.options }; dirty = false;
-    renderEditor();
+    renderEditor({ resetView: true });
   } catch (e) { if (request === editorRequest) $('#product-editor').textContent = e.message; }
 }
 function newProduct() {
   if (!mayLeave()) return;
   editorRequest++; original = null; dirty = false; urlEdited = false;
   draft = { name: '', slug: '', category: categories[0] || 'Frutos secos y más', status: 'hidden', shortDescription: '', description: '', productInfo: [], highlights: [], imageMeta: [], composition: [], options: [{ id: 'single', presentation: '250 g', price: '', status: 'available' }] };
-  renderEditor(); editorNavigation.enter();
+  renderEditor({ resetView: true }); editorNavigation.enter();
 }
-function move(list, index, step) { const target = index + step; if (target < 0 || target >= list.length) return; [list[index], list[target]] = [list[target], list[index]]; mark(); renderEditor(); }
+function move(list, index, step) { const target = index + step; if (target < 0 || target >= list.length) return; moveEditorItem(list, index, target); mark(); renderEditor(); }
 function actionRow(list, index, { remove = true } = {}) {
   const row = node('div', null, 'editor-item-actions');
+  const key = editorListKeys(list)[index];
   const up = button('↑ Subir', () => move(list, index, -1)), down = button('↓ Bajar', () => move(list, index, 1)); up.disabled = index === 0; down.disabled = index === list.length - 1; row.append(up, down);
-  if (remove) row.append(button('Retirar', () => { list.splice(index, 1); mark(); renderEditor(); }));
+  editorControl(up, `${key}:up`); editorControl(down, `${key}:down`);
+  if (remove) row.append(editorControl(button('Retirar', () => { removeEditorItem(list, index); mark(); renderEditor(); }), `${key}:remove`));
   return row;
 }
 function textarea(value, update) { const e = node('textarea'); e.value = value; e.maxLength = 20000; e.addEventListener('input', () => { update(e.value); mark(); }); return e; }
-function disclosure(title, content) { const e = node('details', null, 'editor-disclosure'); e.append(node('summary', title), content); return e; }
-function renderEditor() {
+function disclosure(title, content, key) { const e = node('details', null, 'editor-disclosure'); e.dataset.editorSection = key; e.append(editorControl(node('summary', title), `section:${key}`), content); return e; }
+function renderEditor({ resetView = false } = {}) {
+  const container = $('#product-editor');
+  const view = resetView ? null : captureEditorView(container);
   const form = node('form', null, 'product-edit-form'); form.id = 'product-edit-form';
-  const name = input(draft.name); name.required = true; name.maxLength = 160; name.addEventListener('input', () => {
+  const name = editorControl(input(draft.name), 'name'); name.required = true; name.maxLength = 160; name.addEventListener('input', () => {
     updateProductName(draft, name.value, { existing: Boolean(original), urlEdited });
     const slugInput = form.querySelector('[data-product-slug]');
     if (slugInput && !urlEdited) slugInput.value = draft.slug;
     mark();
   });
-  const category = node('select'); for (const value of categories) { const o = node('option', value); o.value = value; category.append(o); } category.value = draft.category; category.addEventListener('change', () => { draft.category = category.value; mark(); });
+  const category = editorControl(node('select'), 'category'); for (const value of categories) { const o = node('option', value); o.value = value; category.append(o); } category.value = draft.category; category.addEventListener('change', () => { draft.category = category.value; mark(); });
   for (const [title, control] of [['Nombre:', name], ['Categoría:', category]]) { const row = node('div', null, 'editor-row'); row.append(field(title, control)); form.append(row); }
-  if (!original) { const slug = input(draft.slug); slug.required = true; slug.maxLength = 100; slug.pattern = '[a-z0-9]+(?:-[a-z0-9]+)*'; slug.dataset.productSlug = ''; slug.addEventListener('input', () => { urlEdited = true; draft.slug = slug.value; mark(); }); form.append(field('URL del producto (sin tildes ni espacios)', slug)); }
+  if (!original) { const slug = editorControl(input(draft.slug), 'slug'); slug.required = true; slug.maxLength = 100; slug.pattern = '[a-z0-9]+(?:-[a-z0-9]+)*'; slug.dataset.productSlug = ''; slug.addEventListener('input', () => { urlEdited = true; draft.slug = slug.value; mark(); }); form.append(field('URL del producto (sin tildes ni espacios)', slug)); }
   const hero = node('div', null, 'product-editor-hero');
   const photo = draft.imageMeta[0] ? node('img') : node('div', 'Sin imagen', 'product-editor-placeholder');
   if (draft.imageMeta[0]) { photo.src = draft.imageMeta[0].src; photo.alt = draft.imageMeta[0].alt || 'Imagen principal'; }
-  const summary = textarea(draft.shortDescription, value => { draft.shortDescription = value; }); hero.append(photo, field('Descripción corta:', summary)); form.append(hero);
-  form.append(field('Estado del producto:', statusSelect(draft.status, value => { draft.status = value; mark(); })));
+  const summary = editorControl(textarea(draft.shortDescription, value => { draft.shortDescription = value; }), 'short-description'); hero.append(photo, field('Descripción corta:', summary)); form.append(hero);
+  form.append(field('Estado del producto:', editorControl(statusSelect(draft.status, value => { draft.status = value; mark(); }), 'product-status')));
   form.append(node('small', 'El estado del producto prevalece sobre las presentaciones. Agotado: visible sin compra. Oculto: fuera de la tienda.'));
 
   const images = node('div', null, 'editor-list');
   draft.imageMeta.forEach((image, i) => {
+    const key = editorListKeys(draft.imageMeta)[i];
     const item = node('div', null, 'editor-list-item'), line = node('div', null, 'editor-image-row'), thumbnail = node('img'); thumbnail.src = image.src; thumbnail.alt = image.alt;
-    const alt = input(image.alt); alt.maxLength = 240; alt.addEventListener('input', () => { image.alt = alt.value; mark(); });
+    const alt = editorControl(input(image.alt), `${key}:alt`); alt.maxLength = 240; alt.addEventListener('input', () => { image.alt = alt.value; mark(); });
     line.append(thumbnail, field(i === 0 ? 'Principal · Texto alternativo' : `Imagen ${i + 1} · Texto alternativo`, alt)); item.append(line, actionRow(draft.imageMeta, i));
-    if (i) item.append(button('Usar como principal', () => { draft.imageMeta.unshift(draft.imageMeta.splice(i, 1)[0]); mark(); renderEditor(); }));
-    const replace = input('', 'file'); replace.accept = 'image/jpeg,image/png,image/webp,image/avif'; replace.addEventListener('change', () => upload(replace, i)); item.append(field('Reemplazar imagen', replace)); images.append(item);
+    if (i) item.append(editorControl(button('Usar como principal', () => { moveEditorItem(draft.imageMeta, i, 0); mark(); renderEditor(); }), `${key}:primary`));
+    const replace = editorControl(input('', 'file'), `${key}:replace`); replace.accept = 'image/jpeg,image/png,image/webp,image/avif'; replace.addEventListener('change', () => upload(replace, i)); item.append(field('Reemplazar imagen', replace)); images.append(item);
   });
-  const file = input('', 'file'); file.accept = 'image/jpeg,image/png,image/webp,image/avif'; file.addEventListener('change', () => upload(file)); images.append(field('Cargar imagen · JPG, PNG, WebP o AVIF · hasta 2 MB', file), node('small', 'Se conserva el archivo original. Retirar una imagen solo la desvincula; nunca elimina archivos compartidos.'));
-  const imageDetails = disclosure('Imágenes · ' + draft.imageMeta.length, images); imageDetails.open = !draft.imageMeta.length; form.append(imageDetails);
+  const file = editorControl(input('', 'file'), 'image-upload'); file.accept = 'image/jpeg,image/png,image/webp,image/avif'; file.addEventListener('change', () => upload(file)); images.append(field('Cargar imagen · JPG, PNG, WebP o AVIF · hasta 2 MB', file), node('small', 'Se conserva el archivo original. Retirar una imagen solo la desvincula; nunca elimina archivos compartidos.'));
+  const imageDetails = disclosure('Imágenes · ' + draft.imageMeta.length, images, 'images'); imageDetails.open = !draft.imageMeta.length; form.append(imageDetails);
 
   form.append(node('h3', 'Presentaciones y precios'));
   const table = node('table', null, 'product-variants-table'); table.setAttribute('aria-label', 'Presentaciones y precios en pesos colombianos'); const head = node('thead'), header = node('tr');
   for (const title of ['Presentación', 'Precio COP', 'Estado']) { const th = node('th', title); th.scope = 'col'; header.append(th); } head.append(header); table.append(head);
   const body = node('tbody');
-  draft.options.forEach(option => {
+  draft.options.forEach((option, index) => {
+    const key = editorListKeys(draft.options)[index];
     const row = node('tr'), a = node('td'), b = node('td'), c = node('td');
-    const presentation = input(option.presentation); presentation.required = true; presentation.maxLength = 100; presentation.disabled = Boolean(original && (original.variants.length ? original.variants.some(v => v.id === option.id) : option.id === 'single'));
+    const presentation = editorControl(input(option.presentation), `${key}:presentation`); presentation.required = true; presentation.maxLength = 100; presentation.disabled = Boolean(original && (original.variants.length ? original.variants.some(v => v.id === option.id) : option.id === 'single'));
     presentation.setAttribute('aria-label', 'Presentación'); presentation.addEventListener('input', () => { option.presentation = presentation.value; mark(); });
-    const price = input(option.price, 'number'); price.min = 1; price.max = 100000000; price.step = 1; price.required = true; price.setAttribute('aria-label', `Precio COP ${option.presentation}`); price.addEventListener('input', () => { option.price = price.value; mark(); });
-    const status = statusSelect(option.status, value => { option.status = value; mark(); }); status.setAttribute('aria-label', `Estado ${option.presentation}`);
+    const price = editorControl(input(option.price, 'number'), `${key}:price`); price.min = 1; price.max = 100000000; price.step = 1; price.required = true; price.setAttribute('aria-label', `Precio COP ${option.presentation}`); price.addEventListener('input', () => { option.price = price.value; mark(); });
+    const status = editorControl(statusSelect(option.status, value => { option.status = value; mark(); }), `${key}:status`); status.setAttribute('aria-label', `Estado ${option.presentation}`);
     a.append(presentation); b.append(price); c.append(status); row.append(a, b, c); body.append(row);
   }); table.append(body); form.append(table);
   form.append(button('+ Agregar presentación', () => {
@@ -135,33 +143,41 @@ function renderEditor() {
     draft.options.push({ id: 'v-' + crypto.randomUUID().slice(0, 8), presentation: '', price: '', status: 'available' }); mark(); renderEditor();
   }));
 
-  const info = node('div', null, 'editor-list'); info.append(field('Descripción ampliada', textarea(draft.description, value => { draft.description = value; })));
+  const info = node('div', null, 'editor-list'); info.append(field('Descripción ampliada', editorControl(textarea(draft.description, value => { draft.description = value; }), 'description')));
   draft.productInfo.forEach((row, i) => {
-    const item = node('div', null, 'editor-list-item'), label = input(row.label); label.maxLength = 120; label.addEventListener('input', () => { row.label = label.value; mark(); });
-    item.append(field('Apartado', label), field('Contenido', textarea(row.value, value => { row.value = value; })), actionRow(draft.productInfo, i)); info.append(item);
+    const key = editorListKeys(draft.productInfo)[i];
+    const item = node('div', null, 'editor-list-item'), label = editorControl(input(row.label), `${key}:label`); label.maxLength = 120; label.addEventListener('input', () => { row.label = label.value; mark(); });
+    item.append(field('Apartado', label), field('Contenido', editorControl(textarea(row.value, value => { row.value = value; }), `${key}:value`)), actionRow(draft.productInfo, i)); info.append(item);
   });
   info.append(button('+ Añadir apartado', () => { draft.productInfo.push({ label: '', value: '' }); mark(); renderEditor(); }));
-  if (draft.composition?.length) info.append(field('Composición · un ingrediente por línea', textarea(draft.composition.join('\n'), value => { draft.composition = value.split('\n').filter(Boolean); })));
+  if (draft.composition?.length) info.append(field('Composición · un ingrediente por línea', editorControl(textarea(draft.composition.join('\n'), value => { draft.composition = value.split('\n').filter(Boolean); }), 'composition')));
   // Preserve and expose legacy detail fields rather than flattening them into the summary.
   for (const [key, label] of Object.entries({ ingredients: 'Ingredientes adicionales', content: 'Contenido', nutrition: 'Información nutricional existente', usage: 'Forma de consumo', conservation: 'Conservación', sanitaryRegistration: 'Registro sanitario', additionalInformation: 'Otra información' })) {
-    if (draft[key]) info.append(field(label, textarea(draft[key], value => { draft[key] = value; })));
+    if (draft[key]) info.append(field(label, editorControl(textarea(draft[key], value => { draft[key] = value; }), `legacy:${key}`)));
   }
-  form.append(disclosure('Información completa del producto', info));
+  form.append(disclosure('Información completa del producto', info, 'info'));
   const properties = node('div', null, 'editor-list');
-  draft.highlights.forEach((value, i) => { const item = node('div', null, 'editor-list-item'); item.append(field(`Propiedad ${i + 1}`, textarea(value, text => { draft.highlights[i] = text; })), actionRow(draft.highlights, i)); properties.append(item); });
+  draft.highlights.forEach((value, i) => { const key = editorListKeys(draft.highlights)[i]; const item = node('div', null, 'editor-list-item'); item.append(field(`Propiedad ${i + 1}`, editorControl(textarea(value, text => { draft.highlights[i] = text; }), `${key}:value`)), actionRow(draft.highlights, i)); properties.append(item); });
   properties.append(button('+ Añadir propiedad', () => { draft.highlights.push(''); mark(); renderEditor(); }), node('small', 'Contenido manual: no se generan afirmaciones nutricionales.'));
-  form.append(disclosure('Principales propiedades nutricionales', properties));
+  form.append(disclosure('Principales propiedades nutricionales', properties, 'properties'));
   const actions = node('div', null, 'product-save-row'), message = node('p', dirty ? 'Cambios sin guardar' : '', 'product-save-message'); message.id = 'product-save-message'; message.setAttribute('role', 'status');
   const cancel = button('Descartar', () => { if (!mayLeave()) return; dirty = false; if (original) { draft = { ...structuredClone(original), options: original.variants.length ? original.variants.map(v => ({ ...v, status: v.status || 'available' })) : [{ id: 'single', presentation: original.presentation, price: original.price, status: original.singleStatus || 'available' }] }; renderEditor(); } else { draft = null; $('#product-editor').textContent = 'Selecciona un producto para editarlo.'; } });
-  const save = node('button', 'Guardar cambios'); save.type = 'submit'; save.disabled = saving; actions.append(cancel, save, message); form.append(actions);
+  const save = editorControl(node('button', 'Guardar cambios'), 'save'); save.type = 'submit'; save.disabled = saving; actions.append(cancel, save, message); form.append(actions);
   form.addEventListener('submit', async event => {
     event.preventDefault(); if (saving) return;
+    const submitted = draft, revision = editRevision;
     saving = true; save.disabled = true; message.textContent = 'Guardando…';
-    try { const { product } = await api({}, { method: 'PUT', body: JSON.stringify(draft) }); original = structuredClone(product); draft = { ...product, options: product.variants.length ? structuredClone(product.variants) : [{ id: 'single', presentation: product.presentation, price: product.price, status: product.singleStatus || 'available' }] }; dirty = false; renderEditor(); $('#product-save-message').textContent = 'Cambios guardados'; await loadList(); }
+    try {
+      const { product } = await api({}, { method: 'PUT', body: JSON.stringify(draft) });
+      if (draft !== submitted) return;
+      const keepChanges = editRevision !== revision;
+      original = structuredClone(product); draft = editorDraftAfterSave(draft, product, keepChanges); dirty = keepChanges;
+      renderEditor(); $('#product-save-message').textContent = keepChanges ? 'Guardado. Hay cambios posteriores sin guardar.' : 'Cambios guardados'; await loadList();
+    }
     catch (e) { message.textContent = e.message; }
     finally { saving = false; if (document.contains(save)) save.disabled = false; $('#product-edit-form button[type=submit]')?.removeAttribute('disabled'); }
   });
-  $('#product-editor-title').textContent = original ? 'Editar producto' : 'Nuevo producto'; $('#product-editor').replaceChildren(form);
+  $('#product-editor-title').textContent = original ? 'Editar producto' : 'Nuevo producto'; replaceEditorView(container, form, view);
 }
 async function upload(control, index) {
   const file = control.files[0]; if (!file) return;
