@@ -43,6 +43,16 @@ test('carritos antiguos: precio cambiado, agotado y oculto bloquean pago antes d
   assert.equal(reconcileOrderItems([{id:'almendras-250g',quantity:2}],index).subtotal,42000);
   for(const state of ['sold_out','hidden']) {p.status=state;index=buildProductIndex([p]);assert.equal(reconcileOrderItems([{id:'almendras-250g',quantity:1}],index).items.length,0);assert.throws(()=>priceOrder([{id:'almendras-250g',quantity:1,price:21000}],index,true));}
 });
+
+test('agregar presentación a un producto de presentación única conserva el ID comprado históricamente', () => {
+  const original=products.find(p=>p.id==='7-colagenos'),draft=fixture(original);
+  draft.options.push({id:'test-250g',presentation:'250 g',price:23000,status:'available'});
+  const edited=validateProduct(draft,original),index=buildProductIndex([edited]);
+  assert.equal(productOptions(edited)[0].id,original.id);
+  assert.equal(priceOrder([{id:original.id,price:original.price,quantity:1}],index,true).items[0].presentation,original.presentation);
+  assert.equal(priceOrder([{id:original.legacyId,price:original.price,quantity:1}],index,true).subtotal,original.price);
+  assert.equal(productOptions(edited)[selectedOptionIndex(edited)].presentation,'250 g');
+});
 test('persistencia local PostgreSQL, API autenticada, HTML inicial, imágenes y bloqueo de comunicaciones', async () => {
   const {PGlite}=await import('file:///C:/Users/Karina/.codex/visualizations/2026/09/13/01a09c74-7d50-74d3-9bec-eeaf6ca19bd4/nutoria-local-pg-tools/node_modules/@electric-sql/pglite/dist/index.js');
   const engine = new PGlite();
