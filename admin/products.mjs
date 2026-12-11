@@ -1,3 +1,5 @@
+import { createProductEditorNavigation } from './product-editor-navigation.mjs';
+
 const $ = selector => document.querySelector(selector);
 const node = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
 const labels = { available: 'Disponible', sold_out: 'Agotado', hidden: 'Oculto' };
@@ -7,7 +9,14 @@ const button = (text, action, className = 'secondary') => { const e = node('butt
 const field = (label, control) => { const e = node('label', label); e.append(control); return e; };
 const statusSelect = (value, update) => { const e = node('select'); for (const [key, label] of Object.entries(labels)) { const o = node('option', label); o.value = key; e.append(o); } e.value = value; e.addEventListener('change', () => update(e.value)); return e; };
 const mark = () => { dirty = true; const e = $('#product-save-message'); if (e) e.textContent = 'Cambios sin guardar'; };
-const mayLeave = () => !dirty || confirm('Hay cambios sin guardar. ¿Quieres descartarlos?');
+const mayLeave = () => !saving && (!dirty || confirm('Hay cambios sin guardar. ¿Quieres descartarlos?'));
+const editorNavigation = createProductEditorNavigation({
+  listPanel: $('#products-list-panel'), editorPanel: $('.product-editor-panel'),
+  backButton: $('#back-to-products'), heading: $('#product-editor-title'), mayLeave,
+  readListState: () => ({ search: $('#products-search').value, category: $('#products-category').value, status: $('#products-status').value, page }),
+  restoreListState: state => { $('#products-search').value = state.search; $('#products-category').value = state.category; $('#products-status').value = state.status; page = state.page; },
+  discardEditor: () => { editorRequest++; draft = original = null; dirty = false; $('#product-editor').textContent = 'Selecciona un producto para editarlo.'; },
+});
 async function api(params = {}, options = {}) {
   const response = await fetch('/api/admin/products?' + new URLSearchParams(params), { cache: 'no-store', ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
   const data = await response.json().catch(() => ({}));
@@ -51,21 +60,23 @@ async function loadList() {
 }
 async function openProduct(id) {
   if (!mayLeave()) return;
+  dirty = false; draft = original = null;
   const request = ++editorRequest;
+  $('#product-editor-title').textContent = 'Editar producto';
+  editorNavigation.enter();
   $('#product-editor').textContent = 'Cargando producto…';
   try {
     const data = await api({ id }); if (request !== editorRequest) return;
     categories = data.categories;
     original = structuredClone(data.product); draft = { ...structuredClone(data.product), options: data.options }; dirty = false;
     renderEditor();
-    if (matchMedia('(max-width:899px)').matches) $('.product-editor-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { if (request === editorRequest) $('#product-editor').textContent = e.message; }
 }
 function newProduct() {
   if (!mayLeave()) return;
   editorRequest++; original = null; dirty = false;
   draft = { name: '', slug: '', category: categories[0] || 'Frutos secos y más', status: 'hidden', shortDescription: '', description: '', productInfo: [], highlights: [], imageMeta: [], composition: [], options: [{ id: 'single', presentation: '250 g', price: '', status: 'available' }] };
-  renderEditor(); $('.product-editor-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  renderEditor(); editorNavigation.enter();
 }
 function move(list, index, step) { const target = index + step; if (target < 0 || target >= list.length) return; [list[index], list[target]] = [list[target], list[index]]; mark(); renderEditor(); }
 function actionRow(list, index, { remove = true } = {}) {
@@ -161,10 +172,19 @@ async function upload(control, index) {
 }
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 // Capture before the existing section navigation, leaving other sections untouched.
-$('#admin-navigation').addEventListener('click', event => { if (event.target.closest('[data-admin-view]') && !mayLeave()) event.stopImmediatePropagation(); }, true);
+$('#admin-navigation').addEventListener('click', event => {
+  const target = event.target.closest('[data-admin-view]');
+  if (!target) return;
+  if (!mayLeave()) { event.stopImmediatePropagation(); return; }
+  if (target.dataset.adminView !== 'products') {
+    editorRequest++; draft = original = null; dirty = false; editorNavigation.reset();
+    $('#product-editor').textContent = 'Selecciona un producto para editarlo.';
+  }
+}, true);
 window.addEventListener('nutoria:admin-view', event => { if (event.detail === 'products') loadList(); });
-$('#logout').addEventListener('click', () => { loading++; editorRequest++; draft = original = null; dirty = false; $('#product-editor').textContent = ''; $('#products-list').textContent = ''; });
-window.addEventListener('nutoria:session-expired', () => { loading++; editorRequest++; draft = original = null; dirty = false; $('#product-editor').textContent = ''; $('#products-list').textContent = ''; });
+$('#logout').addEventListener('click', event => { if (!mayLeave()) event.stopImmediatePropagation(); }, true);
+$('#logout').addEventListener('click', () => { loading++; editorRequest++; draft = original = null; dirty = false; editorNavigation.reset(); $('#product-editor').textContent = ''; $('#products-list').textContent = ''; });
+window.addEventListener('nutoria:session-expired', () => { loading++; editorRequest++; draft = original = null; dirty = false; editorNavigation.reset(); $('#product-editor').textContent = ''; $('#products-list').textContent = ''; });
 $('#new-product').addEventListener('click', newProduct);
 $('#products-search').addEventListener('input', () => { clearTimeout(timer); loading++; page = 1; timer = setTimeout(loadList, 300); });
 for (const id of ['products-category', 'products-status']) $('#' + id).addEventListener('change', () => { page = 1; loadList(); });

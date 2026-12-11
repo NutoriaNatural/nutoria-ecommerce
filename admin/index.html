@@ -101,7 +101,7 @@
     </section>
     <section id="products-view" hidden aria-labelledby="products-title">
       <div class="products-layout">
-        <section class="products-panel" aria-labelledby="products-title">
+        <section class="products-panel" id="products-list-panel" aria-labelledby="products-title">
           <h2 id="products-title" class="products-panel-title">Productos</h2>
           <div class="products-panel-body">
             <div class="products-search-row"><label class="visually-hidden" for="products-search">Buscar producto</label><input id="products-search" type="search" placeholder="Buscar producto" maxlength="200"><button id="new-product" type="button">+ Nuevo producto</button></div>
@@ -112,7 +112,8 @@
           </div>
         </section>
         <section class="products-panel product-editor-panel" aria-labelledby="product-editor-title">
-          <h2 id="product-editor-title" class="products-panel-title">Editar producto</h2>
+          <button type="button" id="back-to-products" class="secondary" hidden>← Volver a productos</button>
+          <h2 id="product-editor-title" class="products-panel-title" tabindex="-1">Editar producto</h2>
           <div id="product-editor" class="products-panel-body"><p>Selecciona un producto para editarlo.</p></div>
         </section>
       </div>
