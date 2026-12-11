@@ -28,6 +28,7 @@
 .product-edit-form .editor-row span { font-weight:700; }
 .product-editor-hero { display:grid; grid-template-columns:130px minmax(0,1fr); gap:16px; align-items:start; }
 .product-editor-hero img { width:130px; height:130px; object-fit:contain; border-radius:12px; background:white; }
+.product-editor-placeholder { width:130px; height:130px; display:flex; align-items:center; justify-content:center; border:1px solid #e0ded2; border-radius:12px; background:#fffdf8; color:#5a6b5c; font-size:14px; }
 .editor-help { font-size:12px; color:#5a6b5c; }
 .editor-disclosure { border-top:1px solid #e0ded2; padding-top:14px; }.editor-disclosure summary { cursor:pointer; font-weight:600; margin-bottom:10px; }
 .editor-list { display:grid; gap:10px; }.editor-list-item { border:1px solid #e0ded2; padding:10px; border-radius:12px; background:#fffdf8; display:grid; gap:8px; }
@@ -44,6 +45,7 @@
  .products-search-row { flex-wrap:wrap; }.products-search-row input { width:100%; flex-basis:100%; }#new-product { width:100%; }
  .products-filters { grid-template-columns:1fr; }.products-table,.products-table tbody { display:block; border:0; border-radius:0; }.products-table thead { display:none; }.products-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; border:1px solid #e0ded2; border-radius:13px; padding:12px; margin-bottom:10px; background:#fffdf7; }.products-table td { padding:0; border:0; }.products-table td:first-child { grid-column:1/-1; }.products-table td:last-child { text-align:right; }.product-list-name img { width:52px; height:52px; }
  .product-editor-hero { grid-template-columns:94px minmax(0,1fr); gap:12px; }.product-editor-hero img { width:94px; height:110px; }
+ .product-editor-placeholder { width:94px; height:110px; }
  .product-edit-form .editor-row { display:block; width:100%; }.product-edit-form .editor-row > label { display:grid; grid-template-columns:minmax(0,1fr); width:100%; gap:.5rem; }.product-edit-form .editor-row span { font-size:12px; }
  .product-variants-table th,.product-variants-table td { padding:8px 4px; }.product-variants-table th { font-size:11px; }.product-variants-table th:nth-child(2) { width:30%; }.product-variants-table input,.product-variants-table select { font-size:12px; padding:7px 3px; }
  .product-save-row { display:grid; grid-template-columns:1fr 1fr; }.product-save-message { grid-column:1/-1; }.product-save-row button { padding:10px 7px!important; font-size:13px; }

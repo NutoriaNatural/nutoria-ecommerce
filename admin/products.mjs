@@ -1,9 +1,11 @@
 import { createProductEditorNavigation } from './product-editor-navigation.mjs';
+import { updateProductName } from './product-url.mjs';
 
 const $ = selector => document.querySelector(selector);
 const node = (tag, text, className) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (className) e.className = className; return e; };
 const labels = { available: 'Disponible', sold_out: 'Agotado', hidden: 'Oculto' };
 let categories = [], page = 1, pages = 1, loading = 0, editorRequest = 0, timer, draft = null, original = null, dirty = false, saving = false;
+let urlEdited = false;
 const input = (value, type = 'text') => { const e = document.createElement('input'); e.type = type; e.value = value ?? ''; return e; };
 const button = (text, action, className = 'secondary') => { const e = node('button', text, className); e.type = 'button'; e.addEventListener('click', action); return e; };
 const field = (label, control) => { const e = node('label', label); e.append(control); return e; };
@@ -74,7 +76,7 @@ async function openProduct(id) {
 }
 function newProduct() {
   if (!mayLeave()) return;
-  editorRequest++; original = null; dirty = false;
+  editorRequest++; original = null; dirty = false; urlEdited = false;
   draft = { name: '', slug: '', category: categories[0] || 'Frutos secos y más', status: 'hidden', shortDescription: '', description: '', productInfo: [], highlights: [], imageMeta: [], composition: [], options: [{ id: 'single', presentation: '250 g', price: '', status: 'available' }] };
   renderEditor(); editorNavigation.enter();
 }
@@ -89,11 +91,18 @@ function textarea(value, update) { const e = node('textarea'); e.value = value; 
 function disclosure(title, content) { const e = node('details', null, 'editor-disclosure'); e.append(node('summary', title), content); return e; }
 function renderEditor() {
   const form = node('form', null, 'product-edit-form'); form.id = 'product-edit-form';
-  const name = input(draft.name); name.required = true; name.maxLength = 160; name.addEventListener('input', () => { draft.name = name.value; mark(); });
+  const name = input(draft.name); name.required = true; name.maxLength = 160; name.addEventListener('input', () => {
+    updateProductName(draft, name.value, { existing: Boolean(original), urlEdited });
+    const slugInput = form.querySelector('[data-product-slug]');
+    if (slugInput && !urlEdited) slugInput.value = draft.slug;
+    mark();
+  });
   const category = node('select'); for (const value of categories) { const o = node('option', value); o.value = value; category.append(o); } category.value = draft.category; category.addEventListener('change', () => { draft.category = category.value; mark(); });
   for (const [title, control] of [['Nombre:', name], ['Categoría:', category]]) { const row = node('div', null, 'editor-row'); row.append(field(title, control)); form.append(row); }
-  if (!original) { const slug = input(draft.slug); slug.required = true; slug.pattern = '[a-z0-9]+(?:-[a-z0-9]+)*'; slug.addEventListener('input', () => { draft.slug = slug.value; mark(); }); form.append(field('URL del producto (sin tildes ni espacios)', slug)); }
-  const hero = node('div', null, 'product-editor-hero'), photo = node('img'); photo.src = draft.imageMeta[0]?.src || '/assets/icons/favicon-32x32.png'; photo.alt = draft.imageMeta[0]?.alt || 'Imagen principal';
+  if (!original) { const slug = input(draft.slug); slug.required = true; slug.maxLength = 100; slug.pattern = '[a-z0-9]+(?:-[a-z0-9]+)*'; slug.dataset.productSlug = ''; slug.addEventListener('input', () => { urlEdited = true; draft.slug = slug.value; mark(); }); form.append(field('URL del producto (sin tildes ni espacios)', slug)); }
+  const hero = node('div', null, 'product-editor-hero');
+  const photo = draft.imageMeta[0] ? node('img') : node('div', 'Sin imagen', 'product-editor-placeholder');
+  if (draft.imageMeta[0]) { photo.src = draft.imageMeta[0].src; photo.alt = draft.imageMeta[0].alt || 'Imagen principal'; }
   const summary = textarea(draft.shortDescription, value => { draft.shortDescription = value; }); hero.append(photo, field('Descripción corta:', summary)); form.append(hero);
   form.append(field('Estado del producto:', statusSelect(draft.status, value => { draft.status = value; mark(); })));
   form.append(node('small', 'El estado del producto prevalece sobre las presentaciones. Agotado: visible sin compra. Oculto: fuera de la tienda.'));
