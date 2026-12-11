@@ -50,6 +50,13 @@ test('checkout real de la aplicación: precios, variantes, disponibilidad y cons
     assert.deepEqual((await database.query('SELECT product_id,presentation,unit_price_in_cents,quantity,line_total_in_cents FROM order_items ORDER BY id')).rows[0],history.rows[0]);
     assert.deepEqual((await database.query('SELECT subtotal_in_cents,shipping_in_cents,total_in_cents,payment_status,fulfillment_status FROM orders ORDER BY created_at')).rows[0],stored.rows[0]);
     assert.equal(Number((await database.query('SELECT count(*) AS count FROM notification_jobs')).rows[0].count),0);assert.equal(Number((await database.query('SELECT count(*) AS count FROM payment_events')).rows[0].count),0);assert.equal(networkCalls,0);
+    const beforeRemoval=await database.query('SELECT * FROM order_items ORDER BY id');
+    product=await saveProduct({...renamed,options:editOptions(renamed).filter(o=>o.id!=='250g')},database);
+    assert.equal((await checkout('ficticio-checkout-250g',21000)).statusCode,409);
+    const reloaded=(await readCatalog(database))[0];assert.equal(editOptions(reloaded).some(o=>o.id==='250g'),false);
+    assert.deepEqual((await database.query('SELECT * FROM order_items ORDER BY id')).rows,beforeRemoval.rows);
+    assert.equal(Number((await database.query('SELECT count(*) AS count FROM notification_jobs')).rows[0].count),0);
+    assert.equal(networkCalls,0);
     assert.equal((await readCatalog(database)).length,1);
     console.log(JSON.stringify({environment:'local PostgreSQL/PGlite isolated',actualCheckoutHandler:true,sandboxCredentialsAreFictitious:true,validCheckout:200,stalePrice:409,missingPrice:409,productSoldOut:409,productHidden:409,variantSoldOut:409,variantHidden:409,otherVariantAvailable:true,updatedPriceAccepted:true,historicalOrderUnchanged:true,duplicateSlugRejected:true,externalPaymentCalls:networkCalls,notifications:0}));
   }finally{await engine.close();}

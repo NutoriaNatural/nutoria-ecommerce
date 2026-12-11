@@ -26,7 +26,7 @@ test('contenido separado, sin convertir texto en HTML ni generar propiedades', (
 });
 test('validación de precios, IDs, formatos y estados; sin eliminación de variantes históricas', () => {
   const p = products.find(p => p.id === 'almendras');
-  for (const mutate of [d=>{d.options[0].price=-1;},d=>{d.options.shift();},d=>{d.options[0].id='otro';},d=>{d.status='invalid';},d=>{d.imageMeta[0].src='https://evil.invalid/x.svg';},d=>{d.imageMeta=[];}]) {
+  for (const mutate of [d=>{d.options[0].price=-1;},d=>{d.options=[];},d=>{d.options[0].id='otro';},d=>{d.status='invalid';},d=>{d.imageMeta[0].src='https://evil.invalid/x.svg';},d=>{d.imageMeta=[];}]) {
     const d=fixture(p);mutate(d);assert.throws(()=>validateProduct(d,p));
   }
 });

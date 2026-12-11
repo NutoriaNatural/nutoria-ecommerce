@@ -1,5 +1,6 @@
 import { createProductEditorNavigation } from './product-editor-navigation.mjs';
 import { updateProductName } from './product-url.mjs';
+import { removeProductOption } from './product-option-removal.mjs';
 import { editorControl, editorListKeys, moveEditorItem, removeEditorItem, captureEditorView, replaceEditorView, editorDraftAfterSave } from './product-editor-view-state.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -136,7 +137,16 @@ function renderEditor({ resetView = false } = {}) {
     presentation.setAttribute('aria-label', 'Presentación'); presentation.addEventListener('input', () => { option.presentation = presentation.value; mark(); });
     const price = editorControl(input(option.price, 'number'), `${key}:price`); price.min = 1; price.max = 100000000; price.step = 1; price.required = true; price.setAttribute('aria-label', `Precio COP ${option.presentation}`); price.addEventListener('input', () => { option.price = price.value; mark(); });
     const status = editorControl(statusSelect(option.status, value => { option.status = value; mark(); }), `${key}:status`); status.setAttribute('aria-label', `Estado ${option.presentation}`);
-    a.append(presentation); b.append(price); c.append(status); row.append(a, b, c); body.append(row);
+    const remove = editorControl(button('Quitar presentación', () => {
+      if (!removeProductOption(draft, original, index, message => confirm(message))) return;
+      const nextKey = editorListKeys(draft.options)[Math.min(index, draft.options.length - 1)];
+      form.querySelector(`[data-editor-focus="${nextKey}:price"]`)?.focus({ preventScroll: true });
+      mark(); renderEditor();
+    }, 'secondary product-option-remove'), `${key}:remove`);
+    remove.disabled = draft.options.length <= 1;
+    remove.setAttribute('aria-label', `Quitar presentación ${option.presentation || 'nueva'}`);
+    if (remove.disabled) remove.title = 'Conserva al menos una presentación válida.';
+    a.append(presentation, remove); b.append(price); c.append(status); row.append(a, b, c); body.append(row);
   }); table.append(body); form.append(table);
   form.append(button('+ Agregar presentación', () => {
     if (!original && draft.options.length === 1 && draft.options[0].id === 'single') draft.options[0].id = 'v-' + crypto.randomUUID().slice(0, 8);

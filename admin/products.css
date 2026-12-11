@@ -36,6 +36,7 @@
 .editor-image-row { display:grid; grid-template-columns:70px minmax(0,1fr); gap:10px; align-items:center; }.editor-image-row img { width:70px; height:70px; object-fit:contain; border-radius:8px; background:white; }
 .product-variants-table th { padding:9px 7px; font-size:12px; }.product-variants-table td { padding:7px 5px; }.product-variants-table input,.product-variants-table select { padding:7px 5px; min-height:38px; border-radius:7px; font-size:12px; }
 .product-variants-table th:first-child { width:26%; }.product-variants-table th:nth-child(2) { width:33%; }.product-variants-table td:nth-child(2) input { text-align:right; }
+.product-variants-table .product-option-remove { display:block; width:100%; min-height:32px; margin-top:6px; padding:4px 2px; font-size:11px; line-height:1.4; white-space:normal; overflow-wrap:normal; border-radius:8px; }
 .product-save-row { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; align-items:center; padding-top:6px; }
 .product-save-row button[type=submit] { background:#cd9b32; color:white; border-radius:12px; padding:10px 21px; }
 .product-save-message { width:100%; font-size:13px; }.product-mobile-label { display:none; }
