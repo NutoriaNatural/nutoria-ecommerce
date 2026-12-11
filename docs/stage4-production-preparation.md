@@ -4,7 +4,7 @@ Versión funcional revisada: `13d0a85d436e5e7eb38c516907d93be9087e0d67`.
 Rama de trabajo: `admin-modernization-preview`.
 Preview: https://nutoria-ecommerce-esvj344ut-nutorianatural.vercel.app/admin/
 Main local y origin/main observados: `1324f52c8f6a0e0cbb9aa7340a278d60a251266d`.
-No se ha consultado ni modificado la base de Production en esta preparación.
+No se ha consultado ni modificado la base de Production en esta preparación. Solo se consultaron metadatos de Vercel y HTTP del diagnóstico ya existente.
 
 ## Validaciones aceptadas, no repetidas
 
@@ -29,6 +29,8 @@ Script de evidencia: `tests/product-hidden-preview-readonly.mjs`.
 ## Migración Production preparada para revisión
 
 Archivo completo: `docs/008_product_administration_production.sql`.
+Incluye estructura, los 74 payloads originales y la carga atómica íntegra (~106 KB). No hay valores pendientes de reemplazar.
+La estructura de 008 también se entrega separada en `docs/008_product_administration_production_schema.sql` para poder revisarla y copiarla en el chat. Esa copia de estructura NO importa productos: no sustituye al archivo completo al preparar la publicación. No ejecutar ambas alternativas por rutina; usar el archivo completo aprobado.
 NO utilizar el archivo `db/migrations/008_product_administration.sql` en Production: está protegido para Preview.
 
 La versión preparada:
@@ -47,13 +49,23 @@ El SQL se validó únicamente en PostgreSQL/PGlite aislado: rama incorrecta bloq
 
 ## Bloqueos que deben resolverse ANTES de publicar
 
-**La versión revisada aún no está habilitada para Production.** `lib/catalog-http.mjs` responde 404 fuera de Preview. Como `vercel.json` ya reescribe catálogo y fichas a esa función, desplegarla sin preparar la activación dejaría esas rutas públicas en 404.
+**Habilitación preparada localmente, NO desplegada:** `lib/catalog-http.mjs` admite Preview y Production explícito. Production requiere `NUTORIA_RUNTIME_ENV=production`, señales consistentes y una consulta SELECT que confirme `neondb` / `br-dry-wildflower-awds0no3` antes de usar el catálogo. Entornos desconocidos continúan bloqueados. La API administrativa sigue autenticada y la importación desde el panel permanece bloqueada en Production.
 
-- Preparar en una revisión separada y probar la habilitación de las rutas de catálogo/administración en un entorno Production inequívocamente identificado, conservando el rechazo de entornos desconocidos y todo el aislamiento de Preview. No cambiar Wompi, Resend, WhatsApp ni sus variables.
+- Pasaron tres pruebas NUEVAS de activación simulada: señales de entorno, identificación de base/rama y acceso a rutas públicas/administrativas con inicializador bloqueado. No se repitieron las pruebas funcionales aprobadas. No son una validación del runtime real de Vercel.
 - Mantener el inicializador del panel bloqueado en Production: la importación se hace con el SQL atómico revisado, no copiando la base Preview ni habilitando su endpoint de pruebas.
 - Verificar el usuario efectivo, base y rama de la conexión REAL de Vercel Production mediante SELECT autenticado de solo lectura; no inferir el usuario del selector de Neon ni del ejecutor del SQL. Reutilizar un mecanismo seguro disponible; no crear diagnósticos públicos.
 - Tras crear las tablas, verificar para ese usuario únicamente USAGE sobre public; SELECT/INSERT/UPDATE sobre catalog_products; SELECT/INSERT sobre catalog_images. No necesita DELETE, TRUNCATE, administración de roles ni nuevas secuencias para este catálogo. No conceder automáticamente permisos.
 - Si origin/main o Production cambiaron después del SHA observado, actualizar el plan y comparar cambios antes de integrar. No descartar cambios posteriores ni forzar el push.
+
+### Verificación efectiva de Vercel: bloqueo concreto
+
+Las consultas GET a Vercel confirman proyecto `nutoria-ecommerce`, Production Ready, SHA `1324f52c8f6a0e0cbb9aa7340a278d60a251266d`, despliegue `dpl_HURhEfv3AeQvhPNVyTafwiG4Ur7i` / `nutoria-ecommerce-2rpn2pl4q-nutorianatural.vercel.app`.
+
+Se comprobó sin mostrar valores sensibles que `NUTORIA_RUNTIME_ENV` tiene el valor correcto, `POSTGRES_URL` está configurada como sensible para Production y `POSTGRES_URL_ADMIN_PREVIEW` está ausente de ese entorno. No se descargó la cadena de conexión.
+
+El endpoint actual `https://nutoria.com.co/api/database/status` devuelve HTTP 404 y el código publicado no ofrece un diagnóstico administrativo de usuario efectivo/permisos. No es posible afirmar `current_user`/`session_user` ni permisos reales desde ese runtime sin un mecanismo de diagnóstico existente o un despliegue técnico adicional. Este último NO está autorizado en esta tarea. No se debe inferir el rol a partir de nombres de variables o del selector de Neon.
+
+Solución cuando se autorice: diagnóstico mínimo temporal autenticado, no-cache, exclusivamente SELECT, que devuelva `current_user`, `session_user`, `current_database()`, `current_setting('neon.branch_id', true)` y permisos sobre las dos tablas. Verificar antes y después de la migración según existan las tablas; no devolver URLs, contraseñas ni datos de clientes. Retirarlo antes del despliegue final. Requiere autorización expresa de ese despliegue técnico; no se ha añadido ni publicado aquí.
 
 ## Secuencia propuesta, pendiente de aprobación
 
@@ -76,4 +88,4 @@ Conservar pagos, historiales, remisiones, notificaciones y todos los pedidos. Re
 
 ## Estado
 
-Preparación y evidencia pendientes de revisión. Migración NO ejecutada en Neon Production. Main, Production, variables, pedidos y catálogo real NO modificados.
+Preparación y evidencia pendientes de revisión. Activación de rutas preparada localmente y probada de forma simulada. Identidad efectiva y permisos de la conexión de Vercel aún pendientes por el bloqueo descrito. Migración NO ejecutada en Neon Production. Sin push ni despliegue en esta tarea. Main, Production, variables, pedidos y catálogo real NO modificados.
