@@ -1,6 +1,7 @@
 import { createProductEditorNavigation } from './product-editor-navigation.mjs';
 import { updateProductName } from './product-url.mjs';
 import { removeProductOption } from './product-option-removal.mjs';
+import { parsePrice, formatPrice, formatPresentation, bindFormattedField } from './product-field-format.mjs';
 import { editorControl, editorListKeys, moveEditorItem, removeEditorItem, captureEditorView, replaceEditorView, editorDraftAfterSave } from './product-editor-view-state.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -133,9 +134,12 @@ function renderEditor({ resetView = false } = {}) {
   draft.options.forEach((option, index) => {
     const key = editorListKeys(draft.options)[index];
     const row = node('tr'), a = node('td'), b = node('td'), c = node('td');
-    const presentation = editorControl(input(option.presentation), `${key}:presentation`); presentation.required = true; presentation.maxLength = 100; presentation.disabled = Boolean(original && (original.variants.length ? original.variants.some(v => v.id === option.id) : option.id === 'single'));
-    presentation.setAttribute('aria-label', 'Presentación'); presentation.addEventListener('input', () => { option.presentation = presentation.value; mark(); });
-    const price = editorControl(input(option.price, 'number'), `${key}:price`); price.min = 1; price.max = 100000000; price.step = 1; price.required = true; price.setAttribute('aria-label', `Precio COP ${option.presentation}`); price.addEventListener('input', () => { option.price = price.value; mark(); });
+    const presentation = editorControl(input(formatPresentation(option.presentation)), `${key}:presentation`); presentation.required = true; presentation.maxLength = 100; presentation.disabled = Boolean(original && (original.variants.length ? original.variants.some(v => v.id === option.id) : option.id === 'single'));
+    presentation.setAttribute('aria-label', 'Presentación');
+    bindFormattedField(presentation, { format: formatPresentation, update: value => { option.presentation = value; mark(); } });
+    const price = editorControl(input(formatPrice(option.price)), `${key}:price`); price.inputMode = 'numeric'; price.required = true; price.setAttribute('aria-label', `Precio COP ${option.presentation}`);
+    bindFormattedField(price, { format: formatPrice, update: value => { option.price = parsePrice(value); mark(); }, validate: value => { const n = parsePrice(value); return n === '' || (Number.isSafeInteger(n) && n >= 1 && n <= 100000000) ? '' : 'Introduce un precio entero entre 1 y 100.000.000 COP.'; } });
+    const priceField = node('div', null, 'product-price-field'), currency = node('span', '$'); currency.setAttribute('aria-hidden', 'true'); priceField.append(currency, price);
     const status = editorControl(statusSelect(option.status, value => { option.status = value; mark(); }), `${key}:status`); status.setAttribute('aria-label', `Estado ${option.presentation}`);
     const remove = editorControl(button('', () => {
       if (!removeProductOption(draft, original, index, message => confirm(message))) return;
@@ -152,7 +156,7 @@ function renderEditor({ resetView = false } = {}) {
     path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '1.7'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round'); icon.append(path); remove.append(icon);
     if (remove.disabled) remove.title = 'Conserva al menos una presentación válida.';
     const actions = node('td'); actions.append(remove);
-    a.append(presentation); b.append(price); c.append(status); row.append(a, b, c, actions); body.append(row);
+    a.append(presentation); b.append(priceField); c.append(status); row.append(a, b, c, actions); body.append(row);
   }); table.append(body); form.append(table);
   form.append(button('+ Agregar presentación', () => {
     if (!original && draft.options.length === 1 && draft.options[0].id === 'single') draft.options[0].id = 'v-' + crypto.randomUUID().slice(0, 8);

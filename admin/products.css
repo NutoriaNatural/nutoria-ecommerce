@@ -42,6 +42,9 @@
 .product-variants-table .product-option-remove { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; min-width:44px; min-height:44px; box-sizing:border-box; margin:0; padding:0; border-radius:8px; }
 .product-option-remove svg { width:20px; height:20px; flex-shrink:0; }
 .product-option-remove:disabled { opacity:.4; cursor:not-allowed; }
+.product-price-field { position:relative; min-width:0; }
+.product-price-field > span { position:absolute; left:6px; top:50%; transform:translateY(-50%); pointer-events:none; font-size:12px; }
+.product-variants-table .product-price-field input { padding-left:18px; }
 .product-save-row { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; align-items:center; padding-top:6px; }
 .product-save-row button[type=submit] { background:#cd9b32; color:white; border-radius:12px; padding:10px 21px; }
 .product-save-message { width:100%; font-size:13px; }.product-mobile-label { display:none; }

@@ -36,6 +36,7 @@ export function captureEditorView(container, browser = window) {
   return {
     sections: [...container.querySelectorAll('details[data-editor-section]')].map(e => [e.dataset.editorSection, e.open]),
     focusKey: focused?.dataset.editorFocus,
+    formattedValue: focused?.dataset.editorFormatted ? focused.value : undefined,
     sectionKey: focused?.closest('details[data-editor-section]')?.dataset.editorSection,
     selection: focused && typeof focused.selectionStart === 'number' ? { start: focused.selectionStart, end: focused.selectionEnd, direction: focused.selectionDirection } : null,
     inputScroll: focused ? { top: focused.scrollTop, left: focused.scrollLeft } : null,
@@ -63,6 +64,7 @@ export function replaceEditorView(container, form, snapshot, browser = window) {
     if (!active && snapshot.sectionKey) active = controls.find(e => e.dataset.editorFocus === `section:${snapshot.sectionKey}`);
   }
   if (active && !active.disabled) {
+    if (active.dataset.editorFormatted && snapshot.formattedValue !== undefined) active.value = snapshot.formattedValue;
     active.focus({ preventScroll: true });
     if (snapshot.selection && typeof active.setSelectionRange === 'function') {
       try { active.setSelectionRange(snapshot.selection.start, snapshot.selection.end, snapshot.selection.direction); } catch { /* Non-text controls have no caret. */ }
