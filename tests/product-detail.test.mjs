@@ -195,7 +195,7 @@ test("todas las fichas reutilizan el mismo carrito, badge, persistencia y checko
   assert.match(detail, /addButton\.dataset\.productPrice = String\(selected\.price\)/);
   assert.match(cart, /localStorage\.setItem\(STORAGE_KEY/);
   assert.match(cart, /fetch\("\/api\/wompi\/checkout"/);
-  assert.match(cart, /items: state\.items\.map\(\(\{ id, quantity \}\) => \(\{ id, quantity \}\)\)/);
+  assert.match(cart, /items: state\.items\.map\(\(\{ id, quantity, price \}\) => \(\{ id, quantity, price \}\)\)/);
 });
 
 test("precios y presentaciones oficiales continúan en la validación server-side", () => {

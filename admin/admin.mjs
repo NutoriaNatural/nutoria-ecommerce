@@ -70,7 +70,7 @@ function showAuthenticated(authenticated) {
   logout.hidden = !authenticated;
   const navigation = $("#admin-navigation");
   if (navigation) navigation.hidden = !authenticated;
-  for (const name of ["sales", "clients"]) { const view = $(`#${name}-view`); if (view) view.hidden = true; }
+  for (const name of ["sales", "clients", "products"]) { const view = $(`#${name}-view`); if (view) view.hidden = true; }
   document.querySelectorAll("[data-admin-view]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.adminView === "orders")));
 }
 

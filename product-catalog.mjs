@@ -1,5 +1,5 @@
-export { PRODUCT_CATEGORIES, products } from "./data/products.mjs";
-import { PRODUCT_CATEGORIES, products } from "./data/products.mjs";
+export { PRODUCT_CATEGORIES, products } from "./catalog-runtime.mjs";
+import { PRODUCT_CATEGORIES, products } from "./catalog-runtime.mjs";
 import { CATALOG_IMAGE_SIZES, productImageAttributes } from "./lib/responsive-product-images.mjs";
 import { productOptions, selectedOptionIndex } from "./lib/product-presentation-options.mjs";
 
@@ -24,7 +24,7 @@ export function filterProducts(productList, { query = "", category = "Todos" } =
   return productList.filter((product) => {
     const matchesCategory = category === "Todos" || product.category === category;
     const matchesQuery = !normalizedQuery || normalizeSearchText(product.name).includes(normalizedQuery);
-    return matchesCategory && matchesQuery;
+    return product.status !== 'hidden' && matchesCategory && matchesQuery;
   });
 }
 
@@ -71,7 +71,7 @@ export function createProductCard(product) {
   image.src = responsiveImage.src;
   image.srcset = responsiveImage.srcset;
   image.sizes = responsiveImage.sizes;
-  image.alt = `Fotografía de ${product.name}`;
+  image.alt = product.imageMeta?.[0]?.alt || `Fotografía de ${product.name}`;
   image.width = 1563;
   image.height = 1563;
   image.loading = "lazy";
@@ -164,7 +164,8 @@ export function createProductCard(product) {
   const updateVariant = () => {
       const variant = options[selectedIndex];
       priceValue.textContent = Number.isInteger(variant.price) ? formatMoney(variant.price) : "";
-      button.disabled = !Number.isInteger(variant.price) || variant.price <= 0;
+      button.disabled = variant.status !== 'available' || !Number.isInteger(variant.price) || variant.price <= 0;
+      button.textContent = variant.status === 'available' ? 'Agregar al carrito' : 'Agotado';
       button.dataset.productId = variant.id;
       button.dataset.productName = multiplePresentations ? `${product.name} ${variant.presentation}` : product.name;
       button.dataset.productDisplayName = product.name;
@@ -178,6 +179,8 @@ export function createProductCard(product) {
       const optionButton = document.createElement("button");
       optionButton.className = "product-card__presentation-option";
       optionButton.type = "button";
+      optionButton.disabled = variant.status === 'hidden';
+      optionButton.title = variant.status === 'available' ? '' : 'Agotado';
       optionButton.textContent = formatPresentation(variant.presentation);
       if (mobileThreeOptions && index === 3) optionButton.dataset.mobileDetailOnly = "true";
       optionButton.addEventListener("click", () => {

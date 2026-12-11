@@ -8,6 +8,7 @@
   <link rel="icon" href="/assets/icons/favicon-32x32.png">
   <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/admin/styles.css">
+  <link rel="stylesheet" href="/admin/products.css">
 </head>
 <body>
   <header class="admin-header">
@@ -21,6 +22,7 @@
       <button type="button" data-admin-view="orders" aria-pressed="true">Pedidos</button>
       <button type="button" data-admin-view="sales" aria-pressed="false">Ventas</button>
       <button type="button" data-admin-view="clients" aria-pressed="false">Clientes</button>
+      <button type="button" data-admin-view="products" aria-pressed="false">Productos</button>
     </nav>
     <section id="login-view" class="login-card" aria-labelledby="login-title">
       <h2 id="login-title">Ingresar al panel</h2>
@@ -97,8 +99,27 @@
       <nav class="orders-pagination" aria-label="Paginación de clientes"><div class="page-navigation"><button id="clients-previous" class="secondary" type="button" disabled>Anterior</button><span id="clients-page-summary">Página 1 de 1</span><button id="clients-next" class="secondary" type="button" disabled>Siguiente</button></div></nav>
       <article id="client-detail" class="commercial-card" aria-live="polite" hidden></article>
     </section>
+    <section id="products-view" hidden aria-labelledby="products-title">
+      <div class="products-layout">
+        <section class="products-panel" aria-labelledby="products-title">
+          <h2 id="products-title" class="products-panel-title">Productos</h2>
+          <div class="products-panel-body">
+            <div class="products-search-row"><label class="visually-hidden" for="products-search">Buscar producto</label><input id="products-search" type="search" placeholder="Buscar producto" maxlength="200"><button id="new-product" type="button">+ Nuevo producto</button></div>
+            <div class="products-filters"><label>Categoría<select id="products-category"><option value="">Todas las categorías</option></select></label><label>Disponibilidad<select id="products-status"><option value="">Todos los estados</option><option value="available">Disponible</option><option value="sold_out">Agotado</option><option value="hidden">Oculto</option></select></label></div>
+            <p id="products-message" class="message" role="status"></p>
+            <div id="products-list"></div>
+            <nav class="products-pages" aria-label="Paginación de productos"><button type="button" class="secondary" id="products-previous">Anterior</button><span id="products-page" aria-live="polite"></span><button type="button" class="secondary" id="products-next">Siguiente</button></nav>
+          </div>
+        </section>
+        <section class="products-panel product-editor-panel" aria-labelledby="product-editor-title">
+          <h2 id="product-editor-title" class="products-panel-title">Editar producto</h2>
+          <div id="product-editor" class="products-panel-body"><p>Selecciona un producto para editarlo.</p></div>
+        </section>
+      </div>
+    </section>
   </main>
   <script type="module" src="/admin/admin.mjs"></script>
   <script type="module" src="/admin/commercial.mjs"></script>
+  <script type="module" src="/admin/products.mjs"></script>
 </body>
 </html>

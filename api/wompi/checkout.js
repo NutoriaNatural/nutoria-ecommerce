@@ -81,6 +81,7 @@ export default async function handler(request, response) {
       },
     });
   } catch (error) {
+    if (error.code === 'CATALOG_CHANGED') return json(response, 409, { error: error.message });
     if (error instanceof TypeError) return json(response, 400, { error: error.message });
     if (error.code === "IDEMPOTENCY_CONFLICT") return json(response, 409, { error: error.message });
     console.error("No fue posible crear el pedido.", { code: error.code });

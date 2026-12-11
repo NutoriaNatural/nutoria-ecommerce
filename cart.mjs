@@ -455,7 +455,7 @@ function initializeCart() {
           "Idempotency-Key": idempotencyKey,
         },
         body: JSON.stringify({
-          items: state.items.map(({ id, quantity }) => ({ id, quantity })),
+          items: state.items.map(({ id, quantity, price }) => ({ id, quantity, price })),
           customer: Object.fromEntries(formData),
         }),
       });

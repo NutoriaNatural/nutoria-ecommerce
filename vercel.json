@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "api/database/status.js": { "includeFiles": "{index.html,todos-los-productos/index.html}" }
+  },
+  "routes": [
+    { "src": "^/api/catalog$", "dest": "/api/database/status?resource=catalog" },
+    { "src": "^/api/admin/products$", "dest": "/api/database/status?resource=admin-products" },
+    { "src": "^/productos/([^/]+)(?:/index.html|/)?$", "dest": "/api/database/status?resource=product-page&slug=$1" },
+    { "src": "^/todos-los-productos(?:/index.html|/)?$", "dest": "/api/database/status?resource=catalog-page" },
+    { "src": "^/categorias/([^/]+)(?:/index.html|/)?$", "dest": "/api/database/status?resource=catalog-page&category=$1" },
+    { "handle": "filesystem" }
+  ]
+}

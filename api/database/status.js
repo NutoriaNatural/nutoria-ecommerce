@@ -2,6 +2,10 @@ import { getDatabase } from "../../db/client.mjs";
 import { runtimeEnvironment } from "../../lib/runtime-environment.mjs";
 
 export default async function handler(request, response) {
+  if (request.query?.resource) {
+    const { catalogHandler } = await import('../../lib/catalog-http.mjs');
+    return catalogHandler(request, response);
+  }
   if (runtimeEnvironment() !== "preview") {
     return response.status(404).json({ error: "No encontrado." });
   }

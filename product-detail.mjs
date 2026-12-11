@@ -69,7 +69,7 @@ export function initializeProductDetail(product) {
         mainImage.src = responsiveImage.src;
         mainImage.srcset = responsiveImage.srcset;
         mainImage.sizes = responsiveImage.sizes;
-        mainImage.alt = `${product.name}, imagen 1 de ${product.images.length}`;
+        mainImage.alt = product.imageMeta?.[0]?.alt || `${product.name}, imagen 1 de ${product.images.length}`;
         mainImage.removeAttribute("aria-busy");
       } else {
         mainImage.setAttribute("aria-busy", "true");
@@ -83,7 +83,7 @@ export function initializeProductDetail(product) {
         mainImage.src = src;
         mainImage.removeAttribute("srcset");
         mainImage.removeAttribute("sizes");
-        mainImage.alt = `${product.name}, imagen ${index + 1} de ${product.images.length}`;
+        mainImage.alt = product.imageMeta?.[index]?.alt || `${product.name}, imagen ${index + 1} de ${product.images.length}`;
         mainImage.removeAttribute("aria-busy");
       }
     });
@@ -94,7 +94,7 @@ export function initializeProductDetail(product) {
   mainImage.src = responsiveMainImage.src;
   mainImage.srcset = responsiveMainImage.srcset;
   mainImage.sizes = responsiveMainImage.sizes;
-  mainImage.alt = `${product.name}, imagen 1 de ${product.images.length}`;
+  mainImage.alt = product.imageMeta?.[0]?.alt || `${product.name}, imagen 1 de ${product.images.length}`;
   const purchasableOptions = productOptions(product);
   let selectedIndex = selectedOptionIndex(product, globalThis.location?.search || "");
 
@@ -121,11 +121,13 @@ export function initializeProductDetail(product) {
       button.setAttribute("aria-pressed", String(Number(button.dataset.presentationIndex) === selectedIndex));
     });
     price.textContent = Number.isInteger(selected?.price) ? formatMoney(selected.price) : "";
-    if (!selected || !Number.isInteger(selected.price) || selected.price <= 0) {
+    if (!selected || selected.status !== 'available' || !Number.isInteger(selected.price) || selected.price <= 0) {
       addButton.disabled = true;
+      addButton.textContent = 'Agotado';
       return;
     }
     addButton.disabled = false;
+    if (addButton.textContent === 'Agotado') addButton.textContent = 'Agregar al carrito';
     addButton.dataset.productId = selected.id;
     addButton.dataset.productName = `${product.name} ${selected.presentation}`;
     addButton.dataset.productDisplayName = product.name;
