@@ -1,4 +1,5 @@
 import { trackBeginCheckout, trackCompletedPurchase } from "./analytics.mjs";
+import { mountCartView } from './cart-view.mjs';
 
 const STORAGE_KEY = "nutoria_cart";
 const CHECKOUT_KEY = "nutoria_checkout_key";
@@ -174,6 +175,9 @@ export async function waitForPaymentStatus(
 
 function initializeCart() {
   const dialog = document.querySelector("#cart-dialog");
+  if (!dialog) return;
+  const view = mountCartView(dialog);
+  if (!view) return;
   const openButtons = document.querySelectorAll("[data-cart-open]");
   const closeButton = document.querySelector(".cart-dialog__close");
   const itemsContainer = document.querySelector(".cart-items");
@@ -187,6 +191,11 @@ function initializeCart() {
   const paymentStatus = document.querySelector("[data-payment-status]");
   const shippingMessage = document.querySelector("[data-shipping-message]");
   const shippingDetails = document.querySelector("[data-shipping-details]");
+  const nextButton = dialog.querySelector('[data-cart-next]');
+  const backButton = dialog.querySelector('[data-cart-back]');
+  const progressBar = dialog.querySelector('.shipping-progress');
+  const progressFill = dialog.querySelector('[data-shipping-fill]');
+  const checkoutLines = dialog.querySelector('[data-cart-checkout-lines]');
 
   if (!dialog || !openButtons.length || !closeButton || !itemsContainer || !checkoutForm) return;
 
@@ -194,9 +203,28 @@ function initializeCart() {
   const persist = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(cart.snapshot().items));
   let checkoutBlocked = false;
   let checkoutInFlight = false;
+  let step = 'cart';
+  let reviewRequired = false;
+  let reconcileInFlight = false;
+  let lastRenderedSignature = '';
+  const cartSignature = (items) => JSON.stringify(items.map(({ id, quantity, price }) => ({ id, quantity, price })));
+
+  const showStep = (next, focus = false) => {
+    step = next;
+    view.showStep(step, cart.snapshot().items.length === 0);
+    if (focus) view.focusHeading();
+  };
 
   const render = () => {
+    const active = document.activeElement;
+    const focusAction = itemsContainer.contains(active) ? active?.dataset.cartAction : null;
+    const focusProduct = focusAction ? active.closest('.cart-item')?.dataset.productId : null;
+    const scrollTop = dialog.scrollTop;
     const state = cart.snapshot();
+    const signature = cartSignature(state.items);
+    if (!state.items.length || (step === 'delivery' && signature !== lastRenderedSignature)) step = 'cart';
+    lastRenderedSignature = signature;
+    view.showStep(step, !state.items.length);
     counts.forEach((count) => { count.textContent = String(state.quantity); });
     subtotal.textContent = formatMoney(state.subtotal);
     shipping.textContent = state.shipping ? formatMoney(state.shipping) : "Gratis";
@@ -209,8 +237,20 @@ function initializeCart() {
         shippingDetails.textContent = progress.secondary;
         shippingDetails.hidden = !progress.secondary;
       }
+      const nextTier = SHIPPING_TIERS.find(tier => tier.minimum > state.subtotal);
+      const progressValue = nextTier ? Math.min(100, state.subtotal / nextTier.minimum * 100) : 100;
+      progressFill.style.width = `${progressValue}%`;
+      progressBar.setAttribute('aria-valuenow', String(Math.round(progressValue)));
+      progressBar.setAttribute('aria-valuetext', progress.primary);
     }
     checkoutButton.disabled = state.items.length === 0 || checkoutBlocked || checkoutInFlight;
+    nextButton.disabled = state.items.length === 0 || reconcileInFlight || checkoutInFlight;
+    backButton.disabled = checkoutInFlight;
+    checkoutLines.replaceChildren(...state.items.map(item => {
+      const row = document.createElement('div'), description = document.createElement('span'), amount = document.createElement('strong');
+      description.textContent = `${item.displayName || item.name} · ${formatPresentation(item.presentation)} × ${item.quantity}`;
+      amount.textContent = formatMoney(item.price * item.quantity); row.append(description, amount); return row;
+    }));
 
     if (!state.items.length) {
       const empty = document.createElement("p");
@@ -258,6 +298,9 @@ function initializeCart() {
         const price = document.createElement("p");
         price.className = "cart-item__price";
         price.textContent = formatMoney(item.price * item.quantity);
+        price.setAttribute('aria-label', `Subtotal de ${item.displayName || item.name}: ${price.textContent}`);
+        const unitPrice = document.createElement('p'); unitPrice.className = 'cart-item__unit-price';
+        unitPrice.textContent = `Unidad: ${formatMoney(item.price)}`;
 
         const controls = document.createElement("div");
         controls.className = "cart-item__controls";
@@ -271,6 +314,8 @@ function initializeCart() {
         decrease.textContent = "−";
         decrease.setAttribute("aria-label", `Disminuir cantidad de ${item.displayName || item.name}`);
         decrease.disabled = item.quantity <= 1;
+        decrease.dataset.cartAction = 'decrease';
+        decrease.disabled ||= checkoutInFlight;
         decrease.addEventListener("click", () => {
           cart.setQuantity(item.id, Math.max(1, item.quantity - 1));
           persist();
@@ -286,6 +331,8 @@ function initializeCart() {
         increase.type = "button";
         increase.textContent = "+";
         increase.setAttribute("aria-label", `Aumentar cantidad de ${item.displayName || item.name}`);
+        increase.dataset.cartAction = 'increase';
+        increase.disabled = checkoutInFlight || item.quantity >= 100;
         increase.addEventListener("click", () => {
           cart.setQuantity(item.id, item.quantity + 1);
           persist();
@@ -297,6 +344,8 @@ function initializeCart() {
         remove.className = "cart-item__remove";
         remove.type = "button";
         remove.setAttribute("aria-label", "Eliminar producto");
+        remove.dataset.cartAction = 'remove';
+        remove.disabled = checkoutInFlight;
         const removeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         removeIcon.setAttribute("viewBox", "0 0 24 24");
         removeIcon.setAttribute("aria-hidden", "true");
@@ -312,10 +361,19 @@ function initializeCart() {
         });
 
         controls.append(quantity, remove);
-        row.append(media, name, presentation, price, controls);
+        const product = document.createElement('div'); product.className = 'cart-item__product';
+        const description = document.createElement('div'); description.className = 'cart-item__description';
+        description.append(name, unitPrice); product.append(media, description);
+        row.append(product, presentation, price, controls);
         return row;
       }),
     );
+    if (focusAction) {
+      const row = [...itemsContainer.children].find(row => row.dataset.productId === focusProduct);
+      const target = row?.querySelector(`[data-cart-action="${focusAction}"]:not(:disabled)`) || row?.querySelector('button:not(:disabled)') || itemsContainer.querySelector('button:not(:disabled)') || nextButton;
+      target.focus({ preventScroll: true });
+      dialog.scrollTop = scrollTop;
+    }
   };
 
   const syncFromStorage = () => {
@@ -328,12 +386,13 @@ function initializeCart() {
     if (event.key === STORAGE_KEY || event.key === null) syncFromStorage();
   });
 
-  const cartSignature = (items) => JSON.stringify(items.map(({ id, quantity }) => ({ id, quantity })));
   const reconcileCart = async ({ announce = false } = {}) => {
+    if (reconcileInFlight) return { ready: false, changed: false };
     const currentItems = cart.snapshot().items;
     if (!currentItems.length) return { ready: false, changed: false };
 
     const requestedSignature = cartSignature(currentItems);
+    reconcileInFlight = true;
     checkoutBlocked = true;
     render();
     try {
@@ -350,7 +409,7 @@ function initializeCart() {
       if (cartSignature(cart.snapshot().items) !== requestedSignature) {
         checkoutBlocked = false;
         render();
-        return { ready: true, changed: false };
+        return { ready: false, changed: false };
       }
 
       const storedById = new Map(currentItems.map((item) => [item.id, item]));
@@ -374,8 +433,10 @@ function initializeCart() {
       render();
 
       if (announce && result.invalidItemIds.length) {
+        reviewRequired = true; showStep('cart');
         message.textContent = "Retiramos del carrito productos o presentaciones que ya no están disponibles. Revisa el resumen antes de pagar.";
       } else if (announce && changed) {
+        reviewRequired = true; showStep('cart');
         message.textContent = "Actualizamos el carrito con los precios y presentaciones vigentes. Revisa el total antes de pagar.";
       }
       return { ready: reconciledItems.length > 0, changed };
@@ -384,14 +445,28 @@ function initializeCart() {
       render();
       if (announce) message.textContent = error.message;
       return { ready: false, changed: false };
+    } finally {
+      reconcileInFlight = false;
+      render();
     }
   };
 
   const openCart = () => {
+    showStep('cart');
     dialog.showModal();
     document.body.classList.add("cart-open");
     reconcileCart({ announce: true });
   };
+  nextButton.addEventListener('click', async () => {
+    if (reconcileInFlight || checkoutInFlight) return;
+    const reconciliation = await reconcileCart({ announce: true });
+    if (!reconciliation.ready || reconciliation.changed) return;
+    reviewRequired = false;
+    message.textContent = '';
+    showStep('delivery', true);
+  });
+  backButton.addEventListener('click', () => { if (!checkoutInFlight) showStep('cart', true); });
+  for (const link of dialog.querySelectorAll('.cart-shopping-link')) link.addEventListener('click', () => dialog.close());
   openButtons.forEach((button) => button.addEventListener("click", openCart));
   closeButton.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => document.body.classList.remove("cart-open"));
@@ -426,6 +501,7 @@ function initializeCart() {
 
   checkoutForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (checkoutInFlight || checkoutBlocked || reviewRequired || step !== 'delivery') return;
     if (!checkoutForm.reportValidity()) return;
 
     if (!cart.snapshot().items.length) return;
@@ -460,7 +536,14 @@ function initializeCart() {
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "No fue posible iniciar el pago.");
+      if (!response.ok) {
+        if (response.status === 409) {
+          reviewRequired = true;
+          showStep('cart', true);
+          await reconcileCart({ announce: true });
+        }
+        throw new Error(result.error || "No fue posible iniciar el pago.");
+      }
 
       trackBeginCheckout({
         value: result.total,
