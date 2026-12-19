@@ -299,8 +299,6 @@ function initializeCart() {
         price.className = "cart-item__price";
         price.textContent = formatMoney(item.price * item.quantity);
         price.setAttribute('aria-label', `Subtotal de ${item.displayName || item.name}: ${price.textContent}`);
-        const unitPrice = document.createElement('p'); unitPrice.className = 'cart-item__unit-price';
-        unitPrice.textContent = `Unidad: ${formatMoney(item.price)}`;
 
         const controls = document.createElement("div");
         controls.className = "cart-item__controls";
@@ -363,7 +361,7 @@ function initializeCart() {
         controls.append(quantity, remove);
         const product = document.createElement('div'); product.className = 'cart-item__product';
         const description = document.createElement('div'); description.className = 'cart-item__description';
-        description.append(name, unitPrice); product.append(media, description);
+        description.append(name); product.append(media, description);
         row.append(product, presentation, price, controls);
         return row;
       }),

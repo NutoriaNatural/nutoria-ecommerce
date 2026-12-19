@@ -88,6 +88,9 @@ test('cantidades, foco, contadores y eliminación persisten y vuelven al vacío'
     assert.equal(f.w.document.activeElement.dataset.cartAction, 'increase');
     assert.ok([...f.w.document.querySelectorAll('[data-cart-count]')].every(c => c.textContent === '2'));
     assert.match(f.q('[data-cart-total]').textContent, /56\.000/);
+    assert.match(f.q('.cart-item__price').textContent, /40\.000/);
+    assert.equal(f.q('.cart-item__unit-price'), null);
+    assert.equal(f.q('.cart-item__name').textContent, item.name);
     await f.click('[data-cart-action=remove]');
     assert.equal(f.q('[data-cart-content]').hidden, true);
     assert.equal(f.q('[data-checkout-button]').disabled, true);
