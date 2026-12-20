@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { createOrder } from "../../lib/orders.mjs";
+import { runtimeEnvironment } from '../../lib/runtime-environment.mjs';
+import { sandboxBaseUrl, sandboxEnvironments } from '../../lib/wompi-preview.mjs';
 
 const environmentValue = (...values) =>
   values.find((value) => typeof value === "string" && value.trim())?.trim();
@@ -11,8 +13,8 @@ const json = (response, status, body) => {
 };
 
 export function paymentReturnUrl(environment = process.env) {
-  if (environment.VERCEL_ENV === "preview" && environment.VERCEL_URL) {
-    return `https://${environment.VERCEL_URL}/?payment=return`;
+  if (runtimeEnvironment(environment) === 'preview') {
+    return `${sandboxBaseUrl(environment)}/?payment=return`;
   }
   return `${environment.APP_BASE_URL || "https://nutoria.com.co"}/?payment=return`;
 }
@@ -37,6 +39,15 @@ export default async function handler(request, response) {
   );
   if (!publicKey || !integritySecret) {
     return json(response, 503, { error: "El pago con Wompi aún no está configurado." });
+  }
+
+  if (runtimeEnvironment() === 'preview') {
+    try {
+      if (!Object.values(sandboxEnvironments()).every(value => value === 'test')) throw new Error('Sandbox incompleto');
+      sandboxBaseUrl();
+    } catch {
+      return json(response, 503, { error: 'Wompi Sandbox requiere las tres llaves de pruebas y una URL de retorno Preview válida.' });
+    }
   }
 
   try {

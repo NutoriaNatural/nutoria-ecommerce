@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { expectedWompiEnvironment, processVerifiedWompiEvent } from "../../lib/wompi-events.mjs";
 import { dispatchOrderNotifications } from "../../lib/notifications.mjs";
+import { runtimeEnvironment } from '../../lib/runtime-environment.mjs';
 
 const json = (response, status, body) => {
   response.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -47,6 +48,9 @@ export default async function handler(request, response) {
 
   const secret = getEventSecret();
   if (!secret) return json(response, 503, { error: "Servicio de eventos no configurado." });
+  if (runtimeEnvironment() === 'preview' && !secret.startsWith('test_events_')) {
+    return json(response, 503, { error: 'Preview solo admite eventos de Wompi Sandbox.' });
+  }
 
   let event;
   try {
