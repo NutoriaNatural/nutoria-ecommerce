@@ -1,6 +1,7 @@
 import { getOrderByTransactionId } from "../../lib/orders.mjs";
 
 const json = (response, status, body) => {
+  response.setHeader('Cache-Control', 'no-store');
   response.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
   response.end(JSON.stringify(body));
 };

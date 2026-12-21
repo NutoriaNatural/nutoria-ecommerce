@@ -131,3 +131,22 @@
  .cart-dialog--steps[data-cart-step=delivery] .cart-delivery-note { grid-row:5; padding:10px; border-radius:10px; background:#eeebde; }
 }
 @media(prefers-reduced-motion:reduce) { .shipping-progress > span { transition:none; } }
+
+/* Confirmation after returning from payment; same store palette and local fonts. */
+.payment-status.payment-confirmation { max-width:760px; margin:24px auto; padding:26px; background:#fffdf9; border:1px solid var(--dorado-nutoria); border-radius:18px; overflow-wrap:anywhere; }
+.payment-confirmation h2 { margin:0 0 12px; font:600 32px/1.25 Lora,Georgia,serif; color:var(--verde-nutoria); }
+.payment-confirmation p { margin:10px 0; font:400 16px/1.6 "Plus Jakarta Sans",Arial,sans-serif; }
+.payment-confirmation__summary { display:grid; gap:10px; margin:18px 0; padding:16px; background:var(--marfil-natural); border-radius:12px; }
+.payment-confirmation__summary div { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px 16px; }
+.payment-confirmation__summary dt { font-weight:600; }
+.payment-confirmation__summary dd { margin:0; min-width:0; font-weight:700; }
+.payment-confirmation__summary div:last-child dd { font-size:22px; }
+.payment-confirmation .payment-confirmation__delivery { font-weight:600; }
+.payment-confirmation__actions { display:grid; gap:10px; margin-top:20px; }
+.payment-confirmation__help { display:flex; align-items:center; justify-content:center; min-height:44px; padding:8px 12px; color:var(--verde-nutoria); text-align:center; text-underline-offset:3px; font:600 14px/1.5 "Plus Jakarta Sans",Arial,sans-serif; }
+.payment-confirmation a:focus-visible { outline:3px solid var(--dorado-nutoria); outline-offset:3px; }
+@media(max-width:719px) {
+ .payment-status.payment-confirmation { width:calc(100% - 24px); padding:18px 16px; margin:16px auto; }
+ .payment-confirmation h2 { font-size:28px; }
+ .payment-confirmation__summary { padding:12px; }
+}

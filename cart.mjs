@@ -1,5 +1,6 @@
 import { trackBeginCheckout, trackCompletedPurchase } from "./analytics.mjs";
 import { mountCartView } from './cart-view.mjs';
+import { renderPaymentConfirmation } from './payment-confirmation.mjs';
 
 const STORAGE_KEY = "nutoria_cart";
 const CHECKOUT_KEY = "nutoria_checkout_key";
@@ -164,7 +165,7 @@ export async function waitForPaymentStatus(
 ) {
   let result;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const response = await request(`/api/wompi/transaction?id=${encodeURIComponent(transactionId)}`);
+    const response = await request(`/api/wompi/transaction?id=${encodeURIComponent(transactionId)}`, { cache: 'no-store' });
     result = await response.json();
     if (!response.ok) throw new Error(result.error || "No fue posible consultar el pago.");
     if (result.status !== "PENDING" || attempt === attempts - 1) return result;
@@ -574,12 +575,12 @@ function initializeCart() {
 
   const transactionId = new URLSearchParams(location.search).get("id");
   if (transactionId && paymentStatus) {
-    paymentStatus.hidden = false;
-    paymentStatus.textContent = "Verificando el resultado del pago…";
+    renderPaymentConfirmation(paymentStatus);
     waitForPaymentStatus(transactionId)
       .then((result) => {
-        if (result.status === "APPROVED") {
-          paymentStatus.textContent = "Pago aprobado. Tu pedido quedó confirmado.";
+        if (result.id !== transactionId) throw new Error('La respuesta no corresponde a esta transacción.');
+        const confirmed = renderPaymentConfirmation(paymentStatus, result);
+        if (confirmed) {
           const marker = `nutoria_purchase_${result.id}`;
           if (!localStorage.getItem(marker)) {
             const state = cart.snapshot();
@@ -598,14 +599,10 @@ function initializeCart() {
           cart.clear();
           persist();
           render();
-        } else if (result.status === "PENDING") {
-          paymentStatus.textContent = "El pago está pendiente de confirmación.";
-        } else {
-          paymentStatus.textContent = "El pago no fue aprobado. Puedes intentarlo nuevamente desde el carrito.";
         }
       })
       .catch(() => {
-        paymentStatus.textContent = "No fue posible verificar el pago en este momento.";
+        renderPaymentConfirmation(paymentStatus);
       });
   }
 
